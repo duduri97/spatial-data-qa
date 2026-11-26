@@ -1,0 +1,39 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "id": "zone-01",
+      "properties": {
+        "name": "North safety zone"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              126.975,
+              37.566
+            ],
+            [
+              126.977,
+              37.566
+            ],
+            [
+              126.977,
+              37.568
+            ],
+            [
+              126.975,
+              37.568
+            ],
+            [
+              126.975,
+              37.566
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

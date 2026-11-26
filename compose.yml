@@ -1,0 +1,44 @@
+services:
+  postgis:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_DB: spatial_qa
+      POSTGRES_USER: spatial_qa
+      POSTGRES_PASSWORD: ${QA_DB_PASSWORD:?Set QA_DB_PASSWORD for the local demo}
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - qa-postgis-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U spatial_qa -d spatial_qa"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      QA_BIND_ADDRESS: 0.0.0.0
+      QA_DB_URL: jdbc:postgresql://postgis:5432/spatial_qa
+      QA_DB_PASSWORD: ${QA_DB_PASSWORD:?Set QA_DB_PASSWORD for the local demo}
+    ports:
+      - "127.0.0.1:8082:8082"
+    depends_on:
+      postgis:
+        condition: service_healthy
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    environment:
+      QA_API_ORIGIN: http://backend:8082
+    ports:
+      - "127.0.0.1:5174:5174"
+    depends_on:
+      - backend
+
+volumes:
+  qa-postgis-data:

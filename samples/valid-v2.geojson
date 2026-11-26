@@ -1,0 +1,73 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "id": "zone-01",
+      "properties": {
+        "name": "North safety zone"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              126.975,
+              37.566
+            ],
+            [
+              126.977,
+              37.566
+            ],
+            [
+              126.977,
+              37.568
+            ],
+            [
+              126.975,
+              37.568
+            ],
+            [
+              126.975,
+              37.566
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "zone-02",
+      "properties": {
+        "name": "South safety zone"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              126.979,
+              37.562
+            ],
+            [
+              126.982,
+              37.562
+            ],
+            [
+              126.982,
+              37.564
+            ],
+            [
+              126.979,
+              37.564
+            ],
+            [
+              126.979,
+              37.562
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

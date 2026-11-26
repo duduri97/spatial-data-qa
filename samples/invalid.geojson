@@ -1,0 +1,105 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "id": "zone-01",
+      "properties": {
+        "name": "North safety zone"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              126.975,
+              37.566
+            ],
+            [
+              126.977,
+              37.566
+            ],
+            [
+              126.977,
+              37.568
+            ],
+            [
+              126.975,
+              37.568
+            ],
+            [
+              126.975,
+              37.566
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "zone-01",
+      "properties": {},
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              126.979,
+              37.562
+            ],
+            [
+              126.982,
+              37.562
+            ],
+            [
+              126.982,
+              37.564
+            ],
+            [
+              126.979,
+              37.564
+            ],
+            [
+              126.979,
+              37.562
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "zone-03",
+      "properties": {
+        "name": "East safety zone"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              126.98,
+              37.565
+            ],
+            [
+              126.983,
+              37.568
+            ],
+            [
+              126.98,
+              37.568
+            ],
+            [
+              126.983,
+              37.565
+            ],
+            [
+              126.98,
+              37.565
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}
