@@ -45,7 +45,8 @@ function IssueItem({ issue, selected, onSelect }: {
 
 export function App() {
   const state = useDashboard();
-  const { active, versions, events, review, selectedIssueIndex, loading, detailLoading, busy, notice } = state;
+  const { active, versions, events, syncStatuses, review, repairPreview, selectedIssueIndex, loading, detailLoading, busy, notice } = state;
+  const latestSync = syncStatuses[0] ?? null;
   const issues = review?.issues ?? EMPTY_ISSUES;
   const fileInput = useRef<HTMLInputElement>(null);
   const confirmation = useRef<HTMLDialogElement>(null);
@@ -136,6 +137,19 @@ export function App() {
               ) : review ? (
                 <>
                   <div className="review-summary"><VersionTag id={review.versionId} /><span>피처 {review.featureCount.toLocaleString('ko-KR')}개</span></div>
+                  {repairPreview && (
+                    <div className="repair-card" aria-label="PostGIS ST_MakeValid 및 EPSG:5186 면적 검증">
+                      <strong>ST_MakeValid 보정 · EPSG:5186 정밀 면적</strong>
+                      <span>
+                        중부원점(5186) {repairPreview.totalArea5186Sqm.toLocaleString('ko-KR')} m² vs Web Mercator(3857){' '}
+                        {repairPreview.totalArea3857Sqm.toLocaleString('ko-KR')} m² (+{repairPreview.webMercatorDistortionPercent}% 왜곡 보정)
+                      </span>
+                      <small>
+                        자동 보정 가능 자기교차 도형: {repairPreview.repairedCount}건
+                        {latestSync ? ` · 게이트웨이 아웃박스: ${latestSync.status}` : ''}
+                      </small>
+                    </div>
+                  )}
                   {issues.length ? (
                     <ul className="issue-list">
                       {issues.map((issue, index) => (

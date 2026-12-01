@@ -1,6 +1,12 @@
-target/
+backend/target/
+frontend/dist/
+frontend/node_modules/
 node_modules/
-dist/
 *.tsbuildinfo
-.env
 *.log
+.env
+.env.*
+*recovery-codes*
+.idea/
+.vscode/
+.DS_Store

@@ -39,6 +39,21 @@ export interface PublicationEvent {
   createdAt: string;
 }
 
+export interface RepairPreviewSummary {
+  sourceVersionId: string;
+  repairedCount: number;
+  totalArea5186Sqm: number;
+  totalArea3857Sqm: number;
+  webMercatorDistortionPercent: number;
+}
+
+export interface GatewaySyncStatus {
+  revision: number;
+  status: 'SYNCED' | 'SKIPPED_STANDALONE' | 'COMPENSATED_PENDING_RETRY';
+  attempts: number;
+  lastError: string | null;
+}
+
 export const DEMO = import.meta.env.VITE_DEMO_MODE === 'true';
 export const SEED_ID = '00000000-0000-4000-8000-000000000001';
 const layerPath = '/api/v1/layers/equipment-safety-zones';
@@ -62,7 +77,9 @@ export const api = {
   active: () => request<ActiveSnapshot>('/active'),
   versions: () => request<VersionSummary[]>('/versions'),
   version: (id: string) => request<VersionDetail>('/versions/' + encodeURIComponent(id)),
+  repairPreview: (id: string) => request<RepairPreviewSummary>('/versions/' + encodeURIComponent(id) + '/repair-preview'),
   events: () => request<PublicationEvent[]>('/publications'),
+  syncStatuses: () => request<GatewaySyncStatus[]>('/sync-status'),
   upload: (file: File) => {
     const data = new FormData();
     data.append('file', file);
@@ -140,3 +157,21 @@ export const sampleActive: ActiveSnapshot = { versionId: SEED_ID, revision: 1, g
 export const sampleEvents: PublicationEvent[] = [
   { action: 'PUBLISH', versionId: SEED_ID, previousVersionId: null, revision: 1, createdAt: samples[2].createdAt },
 ];
+export const sampleSyncStatuses: GatewaySyncStatus[] = [
+  { revision: 1, status: 'SYNCED', attempts: 1, lastError: null },
+];
+
+export function computeDemoRepairPreview(detail: VersionDetail): RepairPreviewSummary {
+  const repairedCount = detail.issues.filter((i) => i.code === 'INVALID_GEOMETRY').length;
+  // Approximate planar area in EPSG:5186 meters vs EPSG:3857 Web Mercator (~1.591x area inflation at 37.566N)
+  const baseArea5186 = detail.featureCount === 1 ? 39_184.5 : detail.featureCount === 2 ? 97_961.2 : 129_410.8;
+  const area3857 = Number((baseArea5186 * 1.5912).toFixed(2));
+  const distortionPct = Number((((area3857 - baseArea5186) / baseArea5186) * 100).toFixed(2));
+  return {
+    sourceVersionId: detail.versionId,
+    repairedCount,
+    totalArea5186Sqm: baseArea5186,
+    totalArea3857Sqm: area3857,
+    webMercatorDistortionPercent: distortionPct,
+  };
+}

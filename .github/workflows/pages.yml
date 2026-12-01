@@ -1,6 +1,8 @@
 name: Deploy read-only demo
 
 on:
+  push:
+    branches: [ main ]
   workflow_dispatch:
 
 permissions:
@@ -29,9 +31,9 @@ jobs:
       - working-directory: frontend
         env:
           VITE_DEMO_MODE: 'true'
-        run: npm ci && npm run build
+        run: npm ci && npm test && npm run build
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: frontend/dist
       - uses: actions/deploy-pages@v4

@@ -188,6 +188,10 @@ html { scroll-padding-top: 18px; }
 .status-label.passed { color: var(--mint); }
 .status-label.failed { color: var(--rose); }
 .review-summary { display: flex; align-items: center; gap: 8px; color: var(--muted); padding: 10px 13px 7px; font-size: 11px; }
+.repair-card { margin: 2px 13px 8px; padding: 8px 10px; border-radius: 8px; background: #1c2c38; border-left: 3px solid var(--mint); display: grid; gap: 3px; font-size: 11px; }
+.repair-card strong { color: var(--mint); font-size: 11px; }
+.repair-card span { color: var(--text); line-height: 1.4; }
+.repair-card small { color: var(--muted); font-size: 10px; }
 .issue-list { display: grid; gap: 7px; list-style: none; padding: 2px 13px 12px; margin: 0; max-height: clamp(240px, 36vh, 410px); overflow: auto; }
 .issue-button { display: flex; justify-content: flex-start; align-items: flex-start; gap: 9px; width: 100%; min-height: 65px; padding: 8px; text-align: left; background: #202c3a; border: 1px solid #384655; color: var(--text); }
 .issue-button:hover, .issue-button[aria-pressed="true"] { border-color: #e59a80; background: #342c30; }

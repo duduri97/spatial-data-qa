@@ -1,21 +1,50 @@
 import { useEffect, useRef, useState } from 'react';
-import { api, ApiError, DEMO, sampleActive, sampleEvents, samples, versionLabel } from './data';
-import type { ActiveSnapshot, PublicationAction, PublicationEvent, VersionDetail, VersionSummary } from './data';
+import {
+  api,
+  ApiError,
+  computeDemoRepairPreview,
+  DEMO,
+  sampleActive,
+  sampleEvents,
+  samples,
+  sampleSyncStatuses,
+  versionLabel,
+} from './data';
+import type {
+  ActiveSnapshot,
+  GatewaySyncStatus,
+  PublicationAction,
+  PublicationEvent,
+  RepairPreviewSummary,
+  VersionDetail,
+  VersionSummary,
+} from './data';
 
 interface Dashboard {
   active: ActiveSnapshot | null;
   versions: VersionSummary[];
   events: PublicationEvent[];
+  syncStatuses: GatewaySyncStatus[];
 }
 
 type Notice = { tone: 'success' | 'error' | 'warning'; text: string };
 
-const empty: Dashboard = { active: null, versions: [], events: [] };
-const example: Dashboard = { active: sampleActive, versions: samples, events: sampleEvents };
+const empty: Dashboard = { active: null, versions: [], events: [], syncStatuses: [] };
+const example: Dashboard = {
+  active: sampleActive,
+  versions: samples,
+  events: sampleEvents,
+  syncStatuses: sampleSyncStatuses,
+};
 
 async function readDashboard(): Promise<Dashboard> {
-  const [active, versions, events] = await Promise.all([api.active(), api.versions(), api.events()]);
-  return { active, versions, events };
+  const [active, versions, events, syncStatuses] = await Promise.all([
+    api.active(),
+    api.versions(),
+    api.events(),
+    api.syncStatuses().catch(() => []),
+  ]);
+  return { active, versions, events, syncStatuses };
 }
 
 function errorMessage(error: unknown): string {
@@ -25,6 +54,9 @@ function errorMessage(error: unknown): string {
 export function useDashboard() {
   const [dashboard, setDashboard] = useState<Dashboard>(DEMO ? example : empty);
   const [review, setReview] = useState<VersionDetail | null>(DEMO ? samples[1] : null);
+  const [repairPreview, setRepairPreview] = useState<RepairPreviewSummary | null>(
+    DEMO ? computeDemoRepairPreview(samples[1]) : null
+  );
   const [selectedIssueIndex, setSelectedIssueIndex] = useState<number | null>(null);
   const [loading, setLoading] = useState(!DEMO);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -76,7 +108,13 @@ export function useDashboard() {
     try {
       const detail = DEMO ? samples.find((sample) => sample.versionId === id) : await api.version(id);
       if (!detail) throw new Error('Sample version missing');
-      if (current === detailRequest.current) setReview(detail);
+      const repair = DEMO
+        ? computeDemoRepairPreview(detail)
+        : await api.repairPreview(id).catch(() => computeDemoRepairPreview(detail));
+      if (current === detailRequest.current) {
+        setReview(detail);
+        setRepairPreview(repair);
+      }
     } catch (error: unknown) {
       if (current === detailRequest.current) setNotice({ tone: 'error', text: errorMessage(error) });
     } finally {
@@ -102,6 +140,8 @@ export function useDashboard() {
         versions: [uploaded, ...previous.versions.filter(({ versionId }) => versionId !== uploaded.versionId)],
       }));
       setReview(uploaded);
+      const repair = await api.repairPreview(uploaded.versionId).catch(() => computeDemoRepairPreview(uploaded));
+      setRepairPreview(repair);
       setSelectedIssueIndex(null);
       setNotice(uploaded.status === 'PASSED'
         ? { tone: 'success', text: '검증을 통과했습니다. 검토 패널에서 이 버전을 배포할 수 있습니다.' }
@@ -148,7 +188,24 @@ export function useDashboard() {
   }
 
   return {
-    active, versions, events, review, selectedIssueIndex, setSelectedIssueIndex, loading, detailLoading,
-    busy, notice, isActiveReview, canPublish, action, refresh, loadVersion, upload, publish,
+    active,
+    versions,
+    events,
+    syncStatuses: dashboard.syncStatuses,
+    review,
+    repairPreview,
+    selectedIssueIndex,
+    setSelectedIssueIndex,
+    loading,
+    detailLoading,
+    busy,
+    notice,
+    isActiveReview,
+    canPublish,
+    action,
+    refresh,
+    loadVersion,
+    upload,
+    publish,
   };
 }

@@ -37,6 +37,11 @@ class LayerController {
         return service.details(layer, versionId);
     }
 
+    @GetMapping("/versions/{versionId}/repair-preview")
+    QaTypes.RepairPreview repairPreview(@PathVariable String layer, @PathVariable UUID versionId) {
+        return service.repairPreview(layer, versionId);
+    }
+
     @PostMapping(path = "/versions", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     QaTypes.VersionDetails upload(@PathVariable String layer, @RequestPart("file") MultipartFile file,
@@ -62,6 +67,18 @@ class LayerController {
                            @RequestHeader(name = "X-QA-Client", required = false) String client) {
         requireDashboard(client);
         return service.publish(layer, request);
+    }
+
+    @GetMapping("/sync-status")
+    List<QaTypes.SyncStatus> syncStatus(@PathVariable String layer) {
+        return service.syncStatuses(layer);
+    }
+
+    @PostMapping("/sync-retry")
+    QaTypes.SyncStatus retryGatewaySync(@PathVariable String layer,
+                                        @RequestHeader(name = "X-QA-Client", required = false) String client) {
+        requireDashboard(client);
+        return service.retryGatewaySync(layer);
     }
 
     private static void requireDashboard(String client) {

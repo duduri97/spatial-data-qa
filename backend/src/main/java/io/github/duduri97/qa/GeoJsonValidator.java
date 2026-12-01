@@ -16,6 +16,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 @Service
 class GeoJsonValidator {
@@ -90,9 +91,118 @@ class GeoJsonValidator {
         }
         if (!candidates.isEmpty()) {
             issues.addAll(topologyIssues(candidates));
+            issues.addAll(overlapIssues(candidates));
         }
         issues.sort(Comparator.comparingInt(QaTypes.Issue::featureIndex));
         return new QaTypes.Validation(features.size(), preview, List.copyOf(issues));
+    }
+
+    /**
+     * Repairs invalid self-intersecting polygons via PostGIS ST_MakeValid and compares true Korean Central Belt
+     * area (EPSG:5186, meters) against distorted Web Mercator area (EPSG:3857).
+     */
+    QaTypes.RepairPreview previewTopologyRepair(UUID versionId, JsonNode snapshot) {
+        ObjectNode repairedCollection = mapper.createObjectNode().put("type", "FeatureCollection");
+        ArrayNode repairedFeatures = repairedCollection.putArray("features");
+        JsonNode rawFeatures = snapshot == null ? mapper.createArrayNode() : snapshot.path("features");
+        if (!rawFeatures.isArray() || rawFeatures.isEmpty()) {
+            return new QaTypes.RepairPreview(versionId, 0, 0.0, 0.0, 0.0, repairedCollection, List.of());
+        }
+
+        record Row(int idx, String fid, String fname, boolean wasValid, boolean nowValid,
+                   double area5186, double area3857, String geomJson) {}
+
+        List<Row> rows = jdbc.sql("""
+                WITH raw_feats AS (
+                    SELECT (ord - 1)::integer AS feature_index,
+                           elem->>'id' AS feature_id,
+                           COALESCE(elem->'properties'->>'name', '') AS feature_name,
+                           ST_SetSRID(ST_GeomFromGeoJSON(elem->'geometry'), 4326) AS raw_geom
+                    FROM jsonb_array_elements(CAST(:features AS jsonb)) WITH ORDINALITY AS t(elem, ord)
+                    WHERE elem->'geometry' IS NOT NULL
+                ),
+                repaired AS (
+                    SELECT feature_index,
+                           feature_id,
+                           feature_name,
+                           ST_IsValid(raw_geom) AS was_valid,
+                           ST_CollectionExtract(ST_MakeValid(raw_geom), 3) AS fixed_geom
+                    FROM raw_feats
+                )
+                SELECT feature_index,
+                       feature_id,
+                       feature_name,
+                       was_valid,
+                       (ST_IsValid(fixed_geom) AND NOT ST_IsEmpty(fixed_geom)) AS now_valid,
+                       ROUND(CAST(ST_Area(ST_Transform(fixed_geom, 5186)) AS numeric), 2)::double precision AS area_5186,
+                       ROUND(CAST(ST_Area(ST_Transform(fixed_geom, 3857)) AS numeric), 2)::double precision AS area_3857,
+                       CAST(ST_AsGeoJSON(fixed_geom) AS text) AS geom_json
+                FROM repaired
+                ORDER BY feature_index
+                """)
+                .param("features", rawFeatures.toString())
+                .query((rs, rowNum) -> new Row(
+                        rs.getInt("feature_index"),
+                        rs.getString("feature_id"),
+                        rs.getString("feature_name"),
+                        rs.getBoolean("was_valid"),
+                        rs.getBoolean("now_valid"),
+                        rs.getDouble("area_5186"),
+                        rs.getDouble("area_3857"),
+                        rs.getString("geom_json")
+                ))
+                .list();
+
+        int repairedCount = 0;
+        double sum5186 = 0.0;
+        double sum3857 = 0.0;
+        List<QaTypes.FeatureRepairMetric> metrics = new ArrayList<>();
+
+        for (Row r : rows) {
+            if (!r.wasValid() && r.nowValid()) {
+                repairedCount++;
+            }
+            sum5186 += r.area5186();
+            sum3857 += r.area3857();
+            metrics.add(new QaTypes.FeatureRepairMetric(
+                    r.idx(), r.fid(), r.wasValid(), r.nowValid(), r.area5186(), r.area3857()));
+
+            try {
+                ObjectNode feat = repairedFeatures.addObject().put("type", "Feature");
+                if (r.fid() != null) {
+                    feat.put("id", r.fid());
+                }
+                feat.set("geometry", mapper.readTree(r.geomJson()));
+                feat.putObject("properties")
+                        .put("name", r.fname())
+                        .put("repaired", !r.wasValid() && r.nowValid())
+                        .put("area5186Sqm", r.area5186());
+            } catch (IOException ex) {
+                throw new IllegalStateException("Failed to serialize repaired GeoJSON", ex);
+            }
+        }
+
+        double distortionPct = computeAreaDistortionPercent(sum5186, sum3857);
+        return new QaTypes.RepairPreview(
+                versionId,
+                repairedCount,
+                round2(sum5186),
+                round2(sum3857),
+                distortionPct,
+                repairedCollection,
+                List.copyOf(metrics)
+        );
+    }
+
+    static double computeAreaDistortionPercent(double trueMetersArea5186, double webMercatorArea3857) {
+        if (trueMetersArea5186 <= 0.0) {
+            return 0.0;
+        }
+        return round2(((webMercatorArea3857 - trueMetersArea5186) / trueMetersArea5186) * 100.0);
+    }
+
+    private static double round2(double v) {
+        return Math.round(v * 100.0) / 100.0;
     }
 
     private List<QaTypes.Issue> topologyIssues(ArrayNode candidates) {
@@ -112,7 +222,38 @@ class GeoJsonValidator {
                 }).list();
     }
 
-    private static String geometryIssue(JsonNode geometry) {
+    private List<QaTypes.Issue> overlapIssues(ArrayNode candidates) {
+        return jdbc.sql("""
+                WITH valid_polys AS MATERIALIZED (
+                    SELECT p."featureIndex" AS idx, p."featureId" AS fid,
+                           ST_SetSRID(ST_GeomFromGeoJSON(p.geometry), 4326) AS geom
+                    FROM jsonb_to_recordset(CAST(:features AS jsonb))
+                         AS p("featureIndex" integer, "featureId" text, geometry jsonb)
+                    WHERE ST_IsValid(ST_SetSRID(ST_GeomFromGeoJSON(p.geometry), 4326))
+                )
+                SELECT b.idx, b.fid, a.fid AS other_fid,
+                       ST_X(ST_PointOnSurface(ST_Intersection(a.geom, b.geom))) AS lon,
+                       ST_Y(ST_PointOnSurface(ST_Intersection(a.geom, b.geom))) AS lat
+                FROM valid_polys a
+                JOIN valid_polys b ON a.idx < b.idx
+                WHERE ST_Overlaps(a.geom, b.geom) OR ST_Equals(a.geom, b.geom)
+                ORDER BY b.idx
+                """).param("features", candidates.toString()).query((rs, row) -> {
+                    Double lon = rs.getObject("lon", Double.class);
+                    Double lat = rs.getObject("lat", Double.class);
+                    String other = rs.getString("other_fid");
+                    String msg = "다른 안전구역(" + (other == null ? "선행 피처" : other) + ")과 폴리곤 영역이 중첩됩니다.";
+                    return new QaTypes.Issue(
+                            rs.getInt("idx"),
+                            rs.getString("fid"),
+                            "POLYGON_OVERLAP",
+                            msg,
+                            lon == null || lat == null ? null : List.of(lon, lat)
+                    );
+                }).list();
+    }
+
+    static String geometryIssue(JsonNode geometry) {
         JsonNode coordinates = geometry.path("coordinates");
         switch (geometry.path("type").asText()) {
             case "Polygon":
@@ -185,7 +326,7 @@ class GeoJsonValidator {
         return node.isTextual() ? cleanText(node.asText()) : null;
     }
 
-    private static String cleanText(String text) {
+    static String cleanText(String text) {
         String value = text.strip();
         return value.isEmpty() || value.length() > 120 || value.indexOf(0) >= 0 ? null : value;
     }

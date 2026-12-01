@@ -4,6 +4,8 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -15,10 +17,12 @@ import java.util.UUID;
 class LayerService {
     private final LayerRepository repository;
     private final GeoJsonValidator validator;
+    private final GatewaySyncService gatewaySync;
 
-    LayerService(LayerRepository repository, GeoJsonValidator validator) {
+    LayerService(LayerRepository repository, GeoJsonValidator validator, GatewaySyncService gatewaySync) {
         this.repository = repository;
         this.validator = validator;
+        this.gatewaySync = gatewaySync;
     }
 
     List<QaTypes.Version> versions(String layer) {
@@ -33,6 +37,12 @@ class LayerService {
                 repository.snapshot(id), repository.issues(id));
     }
 
+    QaTypes.RepairPreview repairPreview(String layer, UUID id) {
+        requireLayer(layer);
+        getVersion(layer, id);
+        return validator.previewTopologyRepair(id, repository.snapshot(id));
+    }
+
     QaTypes.Active active(String layer) {
         requireLayer(layer);
         QaTypes.Active current = repository.active(layer);
@@ -45,6 +55,16 @@ class LayerService {
     List<QaTypes.Publication> publications(String layer) {
         requireLayer(layer);
         return repository.publications(layer);
+    }
+
+    List<QaTypes.SyncStatus> syncStatuses(String layer) {
+        requireLayer(layer);
+        return gatewaySync.listSyncStatuses(layer);
+    }
+
+    QaTypes.SyncStatus retryGatewaySync(String layer) {
+        QaTypes.Active current = active(layer);
+        return gatewaySync.retryLatest(layer, current.revision(), current.versionId());
     }
 
     @Transactional
@@ -81,8 +101,12 @@ class LayerService {
         if (!repository.advance(layer, target.versionId(), current.revision())) {
             throw conflict();
         }
-        repository.recordPublication(layer, current.revision() + 1, request.action(),
+        long nextRevision = current.revision() + 1;
+        repository.recordPublication(layer, nextRevision, request.action(),
                 current.versionId(), target.versionId());
+
+        UUID committedTarget = target.versionId();
+        registerAfterCommitSync(layer, nextRevision, committedTarget);
         return repository.active(layer);
     }
 
@@ -99,7 +123,21 @@ class LayerService {
             repository.insertVersion(QaTypes.DEMO_LAYER, QaTypes.INITIAL_VERSION, QaTypes.Status.PASSED, validation);
             if (repository.advance(QaTypes.DEMO_LAYER, QaTypes.INITIAL_VERSION, 0)) {
                 repository.recordPublication(QaTypes.DEMO_LAYER, 1, QaTypes.Action.PUBLISH, null, QaTypes.INITIAL_VERSION);
+                registerAfterCommitSync(QaTypes.DEMO_LAYER, 1L, QaTypes.INITIAL_VERSION);
             }
+        }
+    }
+
+    private void registerAfterCommitSync(String layer, long revision, UUID versionId) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    gatewaySync.syncAfterCommit(layer, revision, versionId);
+                }
+            });
+        } else {
+            gatewaySync.syncAfterCommit(layer, revision, versionId);
         }
     }
 

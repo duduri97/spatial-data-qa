@@ -11,6 +11,7 @@ final class QaTypes {
 
     enum Status { PASSED, FAILED }
     enum Action { PUBLISH, ROLLBACK }
+    enum SyncState { SYNCED, SKIPPED_STANDALONE, COMPENSATED_PENDING_RETRY }
 
     record Issue(int featureIndex, String featureId, String code, String message, List<Double> location) {}
     record Validation(int featureCount, JsonNode geojson, List<Issue> issues) {}
@@ -20,4 +21,33 @@ final class QaTypes {
     record Active(UUID versionId, long revision, JsonNode geojson) {}
     record Publication(Action action, UUID previousVersionId, UUID versionId, long revision, OffsetDateTime createdAt) {}
     record PublicationRequest(UUID versionId, Long expectedRevision, Action action) {}
+
+    record FeatureRepairMetric(
+            int featureIndex,
+            String featureId,
+            boolean wasValid,
+            boolean nowValid,
+            double area5186Sqm,
+            double area3857Sqm
+    ) {}
+
+    record RepairPreview(
+            UUID sourceVersionId,
+            int repairedCount,
+            double totalArea5186Sqm,
+            double totalArea3857Sqm,
+            double webMercatorDistortionPercent,
+            JsonNode repairedGeojson,
+            List<FeatureRepairMetric> features
+    ) {}
+
+    record SyncStatus(
+            String layerCode,
+            long revision,
+            UUID versionId,
+            SyncState status,
+            int attempts,
+            String lastError,
+            OffsetDateTime updatedAt
+    ) {}
 }

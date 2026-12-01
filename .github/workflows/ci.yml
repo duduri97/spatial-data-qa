@@ -41,9 +41,9 @@ jobs:
           QA_TEST_DB_URL: jdbc:postgresql://127.0.0.1:55432/spatial_qa_test
           QA_TEST_DB_PASSWORD: local-ci-only
         run: bash ./mvnw -B -ntp verify
-      - name: Build dashboard
+      - name: Test & build dashboard
         working-directory: frontend
-        run: npm ci && npm run build
+        run: npm ci && npm test && npm run build
       - name: Build read-only demo
         working-directory: frontend
         env:

@@ -37,6 +37,8 @@ class LayerFlowTest {
     private int port;
     @Autowired
     private ObjectMapper json;
+    @Autowired
+    private GatewaySyncService gatewaySync;
 
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry registry) {
@@ -141,6 +143,59 @@ class LayerFlowTest {
                 .containsExactly("REQUIRED_ID", "REQUIRED_NAME", "INVALID_COORDINATES");
         assertThat(version.path("issues").get(0).path("location").isNull()).isTrue();
         assertThat(version.path("geojson").path("features").size()).isZero();
+    }
+
+    @Test
+    void previewsStMakeValidEpsg5186AreaDistortionDetectsPolygonOverlapAndCompensatesGatewayFailure() throws Exception {
+        // 1. Repair preview on self-intersecting bow-tie fixture (invalid.geojson) via ST_MakeValid + EPSG:5186 vs 3857
+        JsonNode invalid = upload(sample("invalid")).expect(201);
+        String invalidId = invalid.path("versionId").asText();
+        JsonNode repair = get("/versions/" + invalidId + "/repair-preview");
+        assertThat(repair.path("repairedCount").asInt()).isEqualTo(1);
+        assertThat(repair.path("totalArea5186Sqm").asDouble()).isGreaterThan(50_000.0);
+        assertThat(repair.path("webMercatorDistortionPercent").asDouble()).isBetween(55.0, 63.0);
+
+        // 2. Detect overlapping valid polygons via ST_Overlaps
+        byte[] overlapping = """
+                {"type":"FeatureCollection","features":[
+                  {"type":"Feature","id":"ov-1","properties":{"name":"Zone A"},
+                   "geometry":{"type":"Polygon","coordinates":[[[126.975,37.566],[126.978,37.566],[126.978,37.569],[126.975,37.569],[126.975,37.566]]]}},
+                  {"type":"Feature","id":"ov-2","properties":{"name":"Zone B"},
+                   "geometry":{"type":"Polygon","coordinates":[[[126.9765,37.567],[126.9795,37.567],[126.9795,37.570],[126.9765,37.570],[126.9765,37.567]]]}}
+                ]}
+                """.getBytes(StandardCharsets.UTF_8);
+        JsonNode ovRes = upload(overlapping).expect(201);
+        assertThat(ovRes.path("status").asText()).isEqualTo("FAILED");
+        assertThat(ovRes.path("issues").findValuesAsText("code")).contains("POLYGON_OVERLAP");
+
+        // 3. Outbox compensation when downstream gateway returns 503, then recovery to SYNCED on /sync-retry
+        java.util.concurrent.atomic.AtomicInteger mockStatus = new java.util.concurrent.atomic.AtomicInteger(503);
+        com.sun.net.httpserver.HttpServer mockGw = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        mockGw.createContext("/api/v1/layers/equipment-safety-zones/invalidate", exchange -> {
+            int code = mockStatus.get();
+            byte[] resp = "{\"ok\":true}".getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(code, resp.length);
+            exchange.getResponseBody().write(resp);
+            exchange.close();
+        });
+        mockGw.start();
+        try {
+            gatewaySync.setGatewayBaseUrl("http://127.0.0.1:" + mockGw.getAddress().getPort());
+            JsonNode current = get("/active");
+            JsonNode candidate = upload(sample("valid-v2")).expect(201);
+            publish(candidate.path("versionId").asText(), current.path("revision").asLong(), "PUBLISH").expect(200);
+
+            JsonNode statuses = get("/sync-status");
+            assertThat(statuses.get(0).path("status").asText()).isEqualTo("COMPENSATED_PENDING_RETRY");
+
+            mockStatus.set(200);
+            JsonNode retried = send(request("/sync-retry").POST(HttpRequest.BodyPublishers.noBody())).expect(200);
+            assertThat(retried.path("status").asText()).isEqualTo("SYNCED");
+            assertThat(retried.path("attempts").asInt()).isGreaterThanOrEqualTo(2);
+        } finally {
+            gatewaySync.setGatewayBaseUrl("");
+            mockGw.stop(0);
+        }
     }
 
     private Reply concurrentPublish(CountDownLatch gate, JsonNode version, long revision) throws Exception {
