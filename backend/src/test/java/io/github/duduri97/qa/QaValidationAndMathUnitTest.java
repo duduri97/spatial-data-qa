@@ -49,4 +49,25 @@ class QaValidationAndMathUnitTest {
         assertThatThrownBy(() -> sync.setGatewayBaseUrl("file:///etc/passwd"))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void computesVersionRoundDeltaResolvedNewAndPersistentCountsAccurately() {
+        java.util.UUID baseId = java.util.UUID.randomUUID();
+        java.util.UUID targetId = java.util.UUID.randomUUID();
+        var baseIssues = java.util.List.of(
+                new QaTypes.Issue(0, "zone-01", "DUPLICATE_ID", "dup", java.util.List.of(126.97, 37.56)),
+                new QaTypes.Issue(1, null, "REQUIRED_NAME", "missing", java.util.List.of(126.98, 37.57)),
+                new QaTypes.Issue(2, "zone-03", "INVALID_GEOMETRY", "self-intersect", java.util.List.of(126.98, 37.56))
+        );
+        var targetIssues = java.util.List.of(
+                new QaTypes.Issue(2, "zone-03", "INVALID_GEOMETRY", "self-intersect", java.util.List.of(126.98, 37.56)),
+                new QaTypes.Issue(3, "zone-04", "POLYGON_OVERLAP", "overlap", java.util.List.of(126.99, 37.56))
+        );
+
+        QaTypes.VersionDelta delta = LayerService.computeIssueDelta(baseId, 3, baseIssues, targetId, 4, targetIssues);
+        assertThat(delta.resolvedCount()).isEqualTo(2);
+        assertThat(delta.persistentCount()).isEqualTo(1);
+        assertThat(delta.newIssueCount()).isEqualTo(1);
+        assertThat(delta.featureCountDelta()).isEqualTo(1);
+    }
 }

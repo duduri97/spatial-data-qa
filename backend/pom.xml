@@ -11,7 +11,7 @@
     </parent>
     <groupId>io.github.duduri97</groupId>
     <artifactId>spatial-data-qa</artifactId>
-    <version>1.4.0</version>
+    <version>1.5.0</version>
     <name>spatial-data-qa</name>
     <description>PostGIS topology QA, ST_MakeValid auto-repair, EPSG:5186 area check, and gateway sync compensation</description>
     <properties>

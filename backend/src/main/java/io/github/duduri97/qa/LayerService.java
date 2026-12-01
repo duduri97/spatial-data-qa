@@ -3,13 +3,17 @@ package io.github.duduri97.qa;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -43,6 +47,88 @@ class LayerService {
         return validator.previewTopologyRepair(id, repository.snapshot(id));
     }
 
+    QaTypes.VersionDelta versionDelta(String layer, UUID targetVersionId, UUID requestedBaseVersionId) {
+        requireLayer(layer);
+        QaTypes.Version target = getVersion(layer, targetVersionId);
+        UUID baseId = requestedBaseVersionId;
+        if (baseId == null) {
+            List<QaTypes.Version> all = repository.versions(layer);
+            for (int i = 0; i < all.size(); i++) {
+                if (all.get(i).versionId().equals(targetVersionId) && i + 1 < all.size()) {
+                    baseId = all.get(i + 1).versionId();
+                    break;
+                }
+            }
+            if (baseId == null) {
+                baseId = targetVersionId;
+            }
+        }
+        QaTypes.Version base = baseId.equals(targetVersionId) ? target : getVersion(layer, baseId);
+        List<QaTypes.Issue> targetIssues = repository.issues(targetVersionId);
+        List<QaTypes.Issue> baseIssues = baseId.equals(targetVersionId) ? targetIssues : repository.issues(baseId);
+        return computeIssueDelta(
+                base.versionId(), base.featureCount(), baseIssues,
+                target.versionId(), target.featureCount(), targetIssues
+        );
+    }
+
+    static QaTypes.VersionDelta computeIssueDelta(
+            UUID baseVersionId, int baseFeatureCount, List<QaTypes.Issue> baseIssues,
+            UUID targetVersionId, int targetFeatureCount, List<QaTypes.Issue> targetIssues) {
+        Map<String, Integer> remainingInTarget = new HashMap<>();
+        for (QaTypes.Issue issue : targetIssues) {
+            remainingInTarget.merge(issueSignature(issue), 1, Integer::sum);
+        }
+        Map<String, Integer> remainingInBase = new HashMap<>();
+        for (QaTypes.Issue issue : baseIssues) {
+            remainingInBase.merge(issueSignature(issue), 1, Integer::sum);
+        }
+
+        List<QaTypes.Issue> resolved = new ArrayList<>();
+        int persistent = 0;
+        for (QaTypes.Issue baseIssue : baseIssues) {
+            String key = issueSignature(baseIssue);
+            int count = remainingInTarget.getOrDefault(key, 0);
+            if (count > 0) {
+                remainingInTarget.put(key, count - 1);
+                persistent++;
+            } else {
+                resolved.add(baseIssue);
+            }
+        }
+
+        List<QaTypes.Issue> newlyIntroduced = new ArrayList<>();
+        for (QaTypes.Issue targetIssue : targetIssues) {
+            String key = issueSignature(targetIssue);
+            int count = remainingInBase.getOrDefault(key, 0);
+            if (count > 0) {
+                remainingInBase.put(key, count - 1);
+            } else {
+                newlyIntroduced.add(targetIssue);
+            }
+        }
+
+        return new QaTypes.VersionDelta(
+                baseVersionId,
+                targetVersionId,
+                baseIssues.size(),
+                targetIssues.size(),
+                resolved.size(),
+                newlyIntroduced.size(),
+                persistent,
+                targetFeatureCount - baseFeatureCount,
+                resolved,
+                newlyIntroduced
+        );
+    }
+
+    private static String issueSignature(QaTypes.Issue issue) {
+        String featureRef = (issue.featureId() != null && !issue.featureId().isBlank())
+                ? "id:" + issue.featureId()
+                : "idx:" + issue.featureIndex();
+        return featureRef + "|" + issue.code();
+    }
+
     QaTypes.Active active(String layer) {
         requireLayer(layer);
         QaTypes.Active current = repository.active(layer);
@@ -62,6 +148,7 @@ class LayerService {
         return gatewaySync.listSyncStatuses(layer);
     }
 
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     QaTypes.SyncStatus retryGatewaySync(String layer) {
         QaTypes.Active current = active(layer);
         return gatewaySync.retryLatest(layer, current.revision(), current.versionId());

@@ -155,6 +155,13 @@ class LayerFlowTest {
         assertThat(repair.path("totalArea5186Sqm").asDouble()).isGreaterThan(50_000.0);
         assertThat(repair.path("webMercatorDistortionPercent").asDouble()).isBetween(55.0, 63.0);
 
+        // 1b. Round Delta between invalid draft and repaired valid-v2 upload
+        JsonNode cleanV2 = upload(sample("valid-v2")).expect(201);
+        JsonNode delta = get("/versions/" + cleanV2.path("versionId").asText() + "/delta?baseVersionId=" + invalidId);
+        assertThat(delta.path("resolvedCount").asInt()).isEqualTo(3);
+        assertThat(delta.path("newIssueCount").asInt()).isZero();
+        assertThat(delta.path("persistentCount").asInt()).isZero();
+
         // 2. Detect overlapping valid polygons via ST_Overlaps
         byte[] overlapping = """
                 {"type":"FeatureCollection","features":[

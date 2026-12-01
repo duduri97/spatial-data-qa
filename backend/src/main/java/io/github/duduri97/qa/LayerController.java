@@ -42,6 +42,14 @@ class LayerController {
         return service.repairPreview(layer, versionId);
     }
 
+    @GetMapping("/versions/{versionId}/delta")
+    QaTypes.VersionDelta versionDelta(
+            @PathVariable String layer,
+            @PathVariable UUID versionId,
+            @RequestParam(name = "baseVersionId", required = false) UUID baseVersionId) {
+        return service.versionDelta(layer, versionId, baseVersionId);
+    }
+
     @PostMapping(path = "/versions", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     QaTypes.VersionDetails upload(@PathVariable String layer, @RequestPart("file") MultipartFile file,

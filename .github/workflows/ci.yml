@@ -23,14 +23,14 @@ jobs:
           --health-cmd "pg_isready -U spatial_qa -d spatial_qa_test"
           --health-interval 3s --health-timeout 3s --health-retries 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 21
           cache: maven
           cache-dependency-path: backend/pom.xml
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: npm
@@ -40,7 +40,7 @@ jobs:
         env:
           QA_TEST_DB_URL: jdbc:postgresql://127.0.0.1:55432/spatial_qa_test
           QA_TEST_DB_PASSWORD: local-ci-only
-        run: bash ./mvnw -B -ntp verify
+        run: mvn -B -ntp verify
       - name: Test & build dashboard
         working-directory: frontend
         run: npm ci && npm test && npm run build

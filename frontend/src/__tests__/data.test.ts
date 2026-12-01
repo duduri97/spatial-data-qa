@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeDemoRepairPreview, samples, SEED_ID, versionLabel } from '../data';
+import { computeDemoRepairPreview, computeDemoVersionDelta, samples, SEED_ID, versionLabel } from '../data';
 
 describe('spatial-data-qa frontend domain utilities', () => {
   it('formats seed and UUID version labels deterministically', () => {
@@ -25,5 +25,20 @@ describe('spatial-data-qa frontend domain utilities', () => {
     expect(repair.repairedCount).toBe(1);
     expect(repair.totalArea3857Sqm).toBeGreaterThan(repair.totalArea5186Sqm * 1.55);
     expect(repair.webMercatorDistortionPercent).toBeGreaterThan(58);
+  });
+
+  it('computes Round Delta resolved and newly introduced issues across v1 -> draft -> v2', () => {
+    const v1 = samples.find((s) => s.versionId === SEED_ID)!;
+    const draft = samples.find((s) => s.versionId === '검토본')!;
+    const v2 = samples.find((s) => s.versionId === 'v2')!;
+
+    const deltaToDraft = computeDemoVersionDelta(v1, draft);
+    expect(deltaToDraft.newIssueCount).toBe(3);
+    expect(deltaToDraft.resolvedCount).toBe(0);
+
+    const deltaToV2 = computeDemoVersionDelta(draft, v2);
+    expect(deltaToV2.resolvedCount).toBe(3);
+    expect(deltaToV2.newIssueCount).toBe(0);
+    expect(deltaToV2.persistentCount).toBe(0);
   });
 });

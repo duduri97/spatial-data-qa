@@ -50,4 +50,17 @@ final class QaTypes {
             String lastError,
             OffsetDateTime updatedAt
     ) {}
+
+    record VersionDelta(
+            UUID baseVersionId,
+            UUID targetVersionId,
+            int baseIssueCount,
+            int targetIssueCount,
+            int resolvedCount,
+            int newIssueCount,
+            int persistentCount,
+            int featureCountDelta,
+            List<Issue> resolvedIssues,
+            List<Issue> newIssues
+    ) {}
 }

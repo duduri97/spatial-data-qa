@@ -45,7 +45,7 @@ function IssueItem({ issue, selected, onSelect }: {
 
 export function App() {
   const state = useDashboard();
-  const { active, versions, events, syncStatuses, review, repairPreview, selectedIssueIndex, loading, detailLoading, busy, notice } = state;
+  const { active, versions, events, syncStatuses, review, repairPreview, versionDelta, selectedIssueIndex, loading, detailLoading, busy, notice } = state;
   const latestSync = syncStatuses[0] ?? null;
   const issues = review?.issues ?? EMPTY_ISSUES;
   const fileInput = useRef<HTMLInputElement>(null);
@@ -137,6 +137,16 @@ export function App() {
               ) : review ? (
                 <>
                   <div className="review-summary"><VersionTag id={review.versionId} /><span>피처 {review.featureCount.toLocaleString('ko-KR')}개</span></div>
+                  {versionDelta && versionDelta.baseVersionId !== versionDelta.targetVersionId && (
+                    <div className="delta-card" aria-label="이전 검수 차수 대비 오류 증감 비교">
+                      <strong>차수 증감 비교 (vs {versionLabel(versionDelta.baseVersionId)})</strong>
+                      <div className="delta-chips">
+                        <span className="delta-chip resolved">해결 -{versionDelta.resolvedCount}건</span>
+                        <span className="delta-chip added">신규 +{versionDelta.newIssueCount}건</span>
+                        <span className="delta-chip persistent">잔존 {versionDelta.persistentCount}건</span>
+                      </div>
+                    </div>
+                  )}
                   {repairPreview && (
                     <div className="repair-card" aria-label="PostGIS ST_MakeValid 및 EPSG:5186 면적 검증">
                       <strong>ST_MakeValid 보정 · EPSG:5186 정밀 면적</strong>

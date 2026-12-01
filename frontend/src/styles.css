@@ -192,6 +192,13 @@ html { scroll-padding-top: 18px; }
 .repair-card strong { color: var(--mint); font-size: 11px; }
 .repair-card span { color: var(--text); line-height: 1.4; }
 .repair-card small { color: var(--muted); font-size: 10px; }
+.delta-card { margin: 2px 13px 6px; padding: 7px 10px; border-radius: 8px; background: #1e2938; border: 1px solid #324457; display: grid; gap: 5px; font-size: 11px; }
+.delta-card strong { color: #dce8f2; font-size: 11px; }
+.delta-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.delta-chip { border-radius: 999px; padding: 2px 8px; font-size: 10px; font-weight: 700; }
+.delta-chip.resolved { background: #1c3934; color: var(--mint); }
+.delta-chip.added { background: #3b262b; color: var(--rose); }
+.delta-chip.persistent { background: #352f27; color: var(--amber); }
 .issue-list { display: grid; gap: 7px; list-style: none; padding: 2px 13px 12px; margin: 0; max-height: clamp(240px, 36vh, 410px); overflow: auto; }
 .issue-button { display: flex; justify-content: flex-start; align-items: flex-start; gap: 9px; width: 100%; min-height: 65px; padding: 8px; text-align: left; background: #202c3a; border: 1px solid #384655; color: var(--text); }
 .issue-button:hover, .issue-button[aria-pressed="true"] { border-color: #e59a80; background: #342c30; }

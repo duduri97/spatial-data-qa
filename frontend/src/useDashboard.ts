@@ -3,6 +3,7 @@ import {
   api,
   ApiError,
   computeDemoRepairPreview,
+  computeDemoVersionDelta,
   DEMO,
   sampleActive,
   sampleEvents,
@@ -16,6 +17,7 @@ import type {
   PublicationAction,
   PublicationEvent,
   RepairPreviewSummary,
+  VersionDeltaSummary,
   VersionDetail,
   VersionSummary,
 } from './data';
@@ -51,11 +53,20 @@ function errorMessage(error: unknown): string {
   return error instanceof ApiError ? error.message : 'QA 서비스에 연결할 수 없습니다. 로컬 서비스가 실행 중인지 확인하세요.';
 }
 
+function resolveDemoDelta(detail: VersionDetail): VersionDeltaSummary {
+  const idx = samples.findIndex((s) => s.versionId === detail.versionId);
+  const base = idx >= 0 && idx + 1 < samples.length ? samples[idx + 1] : samples[samples.length - 1];
+  return computeDemoVersionDelta(base, detail);
+}
+
 export function useDashboard() {
   const [dashboard, setDashboard] = useState<Dashboard>(DEMO ? example : empty);
   const [review, setReview] = useState<VersionDetail | null>(DEMO ? samples[1] : null);
   const [repairPreview, setRepairPreview] = useState<RepairPreviewSummary | null>(
     DEMO ? computeDemoRepairPreview(samples[1]) : null
+  );
+  const [versionDelta, setVersionDelta] = useState<VersionDeltaSummary | null>(
+    DEMO ? resolveDemoDelta(samples[1]) : null
   );
   const [selectedIssueIndex, setSelectedIssueIndex] = useState<number | null>(null);
   const [loading, setLoading] = useState(!DEMO);
@@ -110,10 +121,14 @@ export function useDashboard() {
       if (!detail) throw new Error('Sample version missing');
       const repair = DEMO
         ? computeDemoRepairPreview(detail)
-        : await api.repairPreview(id).catch(() => computeDemoRepairPreview(detail));
+        : await api.repairPreview(id).catch(() => null);
+      const delta = DEMO
+        ? resolveDemoDelta(detail)
+        : await api.versionDelta(id).catch(() => null);
       if (current === detailRequest.current) {
         setReview(detail);
         setRepairPreview(repair);
+        setVersionDelta(delta);
       }
     } catch (error: unknown) {
       if (current === detailRequest.current) setNotice({ tone: 'error', text: errorMessage(error) });
@@ -140,8 +155,10 @@ export function useDashboard() {
         versions: [uploaded, ...previous.versions.filter(({ versionId }) => versionId !== uploaded.versionId)],
       }));
       setReview(uploaded);
-      const repair = await api.repairPreview(uploaded.versionId).catch(() => computeDemoRepairPreview(uploaded));
+      const repair = await api.repairPreview(uploaded.versionId).catch(() => null);
+      const delta = await api.versionDelta(uploaded.versionId).catch(() => null);
       setRepairPreview(repair);
+      setVersionDelta(delta);
       setSelectedIssueIndex(null);
       setNotice(uploaded.status === 'PASSED'
         ? { tone: 'success', text: '검증을 통과했습니다. 검토 패널에서 이 버전을 배포할 수 있습니다.' }
@@ -194,6 +211,7 @@ export function useDashboard() {
     syncStatuses: dashboard.syncStatuses,
     review,
     repairPreview,
+    versionDelta,
     selectedIssueIndex,
     setSelectedIssueIndex,
     loading,

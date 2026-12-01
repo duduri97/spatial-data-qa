@@ -33,6 +33,7 @@ docker compose up --build
 | --- | --- |
 | `POST /versions` | multipart GeoJSON 업로드 및 위상·중첩 검증 (`X-QA-Client: dashboard`, 최대 2 MiB) |
 | `GET /versions` · `GET /versions/{id}` | 버전 목록, GeoJSON 미리보기 및 오류 위치 좌표 조회 |
+| `GET /versions/{id}/delta` | **이전 검수 차수 대비 위상·속성 오류 증감(`RESOLVED` / `NEW` / `PERSISTENT`) 정량 비교 (`v1.5.0`)** |
 | `GET /versions/{id}/repair-preview` | **PostGIS `ST_MakeValid` 보정 미리보기 및 `EPSG:5186` vs `3857` 면적 왜곡률 조회 (`v1.4.0`)** |
 | `GET /active` | 현재 배포된 활성 버전 ID · 리비전 · GeoJSON 조회 (`spatial-openapi-sdk` 연동) |
 | `POST /publications` | 낙관적 리비전 기반 `PUBLISH` / `ROLLBACK` 전환 (`409` 충돌 방어 + `afterCommit` 웹훅) |

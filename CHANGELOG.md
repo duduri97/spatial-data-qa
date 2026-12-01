@@ -2,6 +2,12 @@
 
 All notable changes to `spatial-data-qa` will be documented in this file.
 
+## [1.5.0] - 2026-12-01
+
+### Added
+- **Version-to-Version QA Round Delta Comparison** (`GET /api/v1/layers/{layer}/versions/{versionId}/delta` & dashboard `차수 증감 비교` card): computes multiset-accurate `RESOLVED`, `NEW`, and `PERSISTENT` validation issue deltas across consecutive GeoJSON uploads (`v1 -> 검토본 -> v2`).
+- **CI Modernization**: upgraded GitHub Actions (`actions/checkout@v6`, `actions/setup-java@v5`, `actions/setup-node@v6`) and runner `mvn -B` execution.
+
 ## [1.4.0] - 2026-12-01
 
 ### Added

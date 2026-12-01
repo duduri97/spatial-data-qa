@@ -54,6 +54,17 @@ export interface GatewaySyncStatus {
   lastError: string | null;
 }
 
+export interface VersionDeltaSummary {
+  baseVersionId: string;
+  targetVersionId: string;
+  baseIssueCount: number;
+  targetIssueCount: number;
+  resolvedCount: number;
+  newIssueCount: number;
+  persistentCount: number;
+  featureCountDelta: number;
+}
+
 export const DEMO = import.meta.env.VITE_DEMO_MODE === 'true';
 export const SEED_ID = '00000000-0000-4000-8000-000000000001';
 const layerPath = '/api/v1/layers/equipment-safety-zones';
@@ -78,6 +89,10 @@ export const api = {
   versions: () => request<VersionSummary[]>('/versions'),
   version: (id: string) => request<VersionDetail>('/versions/' + encodeURIComponent(id)),
   repairPreview: (id: string) => request<RepairPreviewSummary>('/versions/' + encodeURIComponent(id) + '/repair-preview'),
+  versionDelta: (id: string, baseId?: string) =>
+    request<VersionDeltaSummary>(
+      '/versions/' + encodeURIComponent(id) + '/delta' + (baseId ? `?baseVersionId=${encodeURIComponent(baseId)}` : '')
+    ),
   events: () => request<PublicationEvent[]>('/publications'),
   syncStatuses: () => request<GatewaySyncStatus[]>('/sync-status'),
   upload: (file: File) => {
@@ -173,5 +188,57 @@ export function computeDemoRepairPreview(detail: VersionDetail): RepairPreviewSu
     totalArea5186Sqm: baseArea5186,
     totalArea3857Sqm: area3857,
     webMercatorDistortionPercent: distortionPct,
+  };
+}
+
+function issueSig(i: ValidationIssue): string {
+  return `${i.featureId && i.featureId.trim() ? `id:${i.featureId}` : `idx:${i.featureIndex}`}|${i.code}`;
+}
+
+export function computeDemoVersionDelta(base: VersionDetail, target: VersionDetail): VersionDeltaSummary {
+  const targetCounts = new Map<string, number>();
+  for (const t of target.issues) {
+    const k = issueSig(t);
+    targetCounts.set(k, (targetCounts.get(k) ?? 0) + 1);
+  }
+  const baseCounts = new Map<string, number>();
+  for (const b of base.issues) {
+    const k = issueSig(b);
+    baseCounts.set(k, (baseCounts.get(k) ?? 0) + 1);
+  }
+
+  let resolvedCount = 0;
+  let persistentCount = 0;
+  for (const b of base.issues) {
+    const k = issueSig(b);
+    const rem = targetCounts.get(k) ?? 0;
+    if (rem > 0) {
+      targetCounts.set(k, rem - 1);
+      persistentCount++;
+    } else {
+      resolvedCount++;
+    }
+  }
+
+  let newIssueCount = 0;
+  for (const t of target.issues) {
+    const k = issueSig(t);
+    const rem = baseCounts.get(k) ?? 0;
+    if (rem > 0) {
+      baseCounts.set(k, rem - 1);
+    } else {
+      newIssueCount++;
+    }
+  }
+
+  return {
+    baseVersionId: base.versionId,
+    targetVersionId: target.versionId,
+    baseIssueCount: base.issues.length,
+    targetIssueCount: target.issues.length,
+    resolvedCount,
+    newIssueCount,
+    persistentCount,
+    featureCountDelta: target.featureCount - base.featureCount,
   };
 }
