@@ -162,6 +162,20 @@ class LayerFlowTest {
         assertThat(delta.path("newIssueCount").asInt()).isZero();
         assertThat(delta.path("persistentCount").asInt()).isZero();
 
+        // 1c. One-click ST_MakeValid promotion on a pure self-intersecting bow-tie polygon -> creates PASSED version
+        byte[] bowTieOnly = """
+                {"type":"FeatureCollection","features":[
+                  {"type":"Feature","id":"bowtie-zone","properties":{"name":"Bowtie Repair Zone"},
+                   "geometry":{"type":"Polygon","coordinates":[[[126.975,37.565],[126.981,37.569],[126.981,37.565],[126.975,37.569],[126.975,37.565]]]}}
+                ]}
+                """.getBytes(StandardCharsets.UTF_8);
+        JsonNode bowTieFailed = upload(bowTieOnly).expect(201);
+        assertThat(bowTieFailed.path("status").asText()).isEqualTo("FAILED");
+        JsonNode promoted = send(request("/versions/" + bowTieFailed.path("versionId").asText() + "/promote-repaired")
+                .POST(HttpRequest.BodyPublishers.noBody())).expect(201);
+        assertThat(promoted.path("status").asText()).isEqualTo("PASSED");
+        assertThat(promoted.path("issues").size()).isZero();
+
         // 2. Detect overlapping valid polygons via ST_Overlaps
         byte[] overlapping = """
                 {"type":"FeatureCollection","features":[

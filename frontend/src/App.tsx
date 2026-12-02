@@ -75,9 +75,9 @@ export function App() {
       </aside>
       <main className="main-content" id="main-content">
         <header className="topbar">
-          <span className="breadcrumb"><Layers3 size={15} />레이어<ChevronRight size={13} />설비 안전구역</span>
+          <span className="breadcrumb"><Layers3 size={15} />레이어<ChevronRight size={13} />설비 안전구역 <span className="small-badge">v1.6 · PostGIS</span></span>
           {DEMO ? (
-            <span className="environment-label"><ShieldCheck size={15} />읽기 전용 데모</span>
+            <span className="environment-label"><ShieldCheck size={15} />인터랙티브 시뮬레이션 데모</span>
           ) : (
             <button className="button button-quiet" type="button" onClick={() => { void state.refresh(); }} disabled={loading || !!busy}>
               <RefreshCw size={15} className={loading ? 'spin' : ''} />새로고침
@@ -158,6 +158,17 @@ export function App() {
                         자동 보정 가능 자기교차 도형: {repairPreview.repairedCount}건
                         {latestSync ? ` · 게이트웨이 아웃박스: ${latestSync.status}` : ''}
                       </small>
+                      {repairPreview.repairedCount > 0 && (
+                        <button
+                          type="button"
+                          className="button primary promote-btn"
+                          disabled={!!busy}
+                          onClick={() => { void state.promoteRepaired(); }}
+                        >
+                          {busy === 'repair' ? <LoaderCircle size={14} className="spin" /> : <FileCheck2 size={14} />}
+                          {DEMO ? 'ST_MakeValid 자동 보정 시뮬레이션 (v2 전환)' : 'ST_MakeValid 보정본 후보 버전 승격'}
+                        </button>
+                      )}
                     </div>
                   )}
                   {issues.length ? (

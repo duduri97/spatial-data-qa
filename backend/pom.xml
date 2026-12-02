@@ -11,12 +11,24 @@
     </parent>
     <groupId>io.github.duduri97</groupId>
     <artifactId>spatial-data-qa</artifactId>
-    <version>1.5.0</version>
+    <version>1.6.0</version>
     <name>spatial-data-qa</name>
-    <description>PostGIS topology QA, ST_MakeValid auto-repair, EPSG:5186 area check, and gateway sync compensation</description>
+    <description>PostGIS topology QA, ST_MakeValid auto-repair promotion, streaming DoS guard, Round Delta, and Outbox sync</description>
     <properties>
         <java.version>21</java.version>
     </properties>
+    <repositories>
+        <repository>
+            <id>flyway-community-db-support</id>
+            <url>https://maven.pkg.github.com/flyway/flyway-community-db-support</url>
+            <releases>
+                <enabled>false</enabled>
+            </releases>
+            <snapshots>
+                <enabled>false</enabled>
+            </snapshots>
+        </repository>
+    </repositories>
     <dependencies>
         <dependency>
             <groupId>org.springframework.boot</groupId>

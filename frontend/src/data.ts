@@ -89,6 +89,11 @@ export const api = {
   versions: () => request<VersionSummary[]>('/versions'),
   version: (id: string) => request<VersionDetail>('/versions/' + encodeURIComponent(id)),
   repairPreview: (id: string) => request<RepairPreviewSummary>('/versions/' + encodeURIComponent(id) + '/repair-preview'),
+  promoteRepaired: (id: string) =>
+    request<VersionDetail>('/versions/' + encodeURIComponent(id) + '/promote-repaired', {
+      method: 'POST',
+      headers: { 'X-QA-Client': 'dashboard' },
+    }),
   versionDelta: (id: string, baseId?: string) =>
     request<VersionDeltaSummary>(
       '/versions/' + encodeURIComponent(id) + '/delta' + (baseId ? `?baseVersionId=${encodeURIComponent(baseId)}` : '')

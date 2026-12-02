@@ -42,6 +42,16 @@ class LayerController {
         return service.repairPreview(layer, versionId);
     }
 
+    @PostMapping("/versions/{versionId}/promote-repaired")
+    @ResponseStatus(HttpStatus.CREATED)
+    QaTypes.VersionDetails promoteRepaired(
+            @PathVariable String layer,
+            @PathVariable UUID versionId,
+            @RequestHeader(name = "X-QA-Client", required = false) String client) {
+        requireDashboard(client);
+        return service.promoteRepaired(layer, versionId);
+    }
+
     @GetMapping("/versions/{versionId}/delta")
     QaTypes.VersionDelta versionDelta(
             @PathVariable String layer,

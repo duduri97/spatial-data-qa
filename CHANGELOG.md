@@ -2,6 +2,13 @@
 
 All notable changes to `spatial-data-qa` will be documented in this file.
 
+## [1.6.0] - 2026-12-02
+
+### Added
+- **One-Click `ST_MakeValid` Repaired Version Promotion** (`POST /api/v1/layers/{layer}/versions/{versionId}/promote-repaired` & interactive dashboard simulation/action): promotes PostGIS-healed geometries through full re-validation into a new candidate version.
+- **Zero-DOM Jackson Streaming Upload Guard** (`GeoJsonValidator.preScreenJsonStream`): blocks deeply nested JSON bombs, non-JSON binary signatures, and coordinate scalar floods in `O(1)` memory before DOM tree allocation.
+- **Docker & Maven Hygiene**: fixed multi-stage `Dockerfile` JAR wildcard and disabled unauthenticated GitHub Packages `flyway-community-db-support` metadata probes (`0` `HTTP 401` build warnings).
+
 ## [1.5.0] - 2026-12-01
 
 ### Added

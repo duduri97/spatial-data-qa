@@ -70,4 +70,19 @@ class QaValidationAndMathUnitTest {
         assertThat(delta.newIssueCount()).isEqualTo(1);
         assertThat(delta.featureCountDelta()).isEqualTo(1);
     }
+
+    @Test
+    void streamingPreScreenBlocksDeeplyNestedJsonBombsAndNonJsonSignaturesBeforeDomParse() {
+        byte[] binaryHeader = new byte[]{(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A};
+        assertThatThrownBy(() -> GeoJsonValidator.preScreenJsonStream(mapper.getFactory(), binaryHeader))
+                .isInstanceOf(QaException.class)
+                .hasMessageContaining("시그니처");
+
+        // 20-level nested array bomb -> rejected at depth 13 in O(1) memory before readTree()
+        String nestedBomb = "{\"a\":" + "[".repeat(20) + "1" + "]".repeat(20) + "}";
+        assertThatThrownBy(() -> GeoJsonValidator.preScreenJsonStream(
+                mapper.getFactory(), nestedBomb.getBytes(java.nio.charset.StandardCharsets.UTF_8)))
+                .isInstanceOf(QaException.class)
+                .hasMessageContaining("중첩 깊이");
+    }
 }

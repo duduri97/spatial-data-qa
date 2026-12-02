@@ -8,6 +8,6 @@ RUN bash ./mvnw -B -ntp -DskipTests package
 
 FROM eclipse-temurin:21-jre
 WORKDIR /app
-COPY --from=build /app/backend/target/spatial-data-qa-0.1.0.jar app.jar
+COPY --from=build /app/backend/target/*.jar app.jar
 USER 10001
 ENTRYPOINT ["java", "-jar", "app.jar"]

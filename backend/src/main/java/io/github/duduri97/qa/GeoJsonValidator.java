@@ -1,5 +1,8 @@
 package io.github.duduri97.qa;
 
+import com.fasterxml.jackson.core.JsonFactory;
+import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.core.JsonToken;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -8,6 +11,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayDeque;
@@ -22,6 +26,9 @@ import java.util.UUID;
 class GeoJsonValidator {
     private static final int MAX_FEATURES = 1_000;
     private static final int MAX_POSITIONS = 50_000;
+    private static final int MAX_JSON_NESTING_DEPTH = 12;
+    private static final int MAX_STREAMING_NUMERIC_SCALARS = MAX_POSITIONS * 2 + 2_000;
+    private static final int MAX_RAW_BYTES = 2 * 1024 * 1024;
     private final ObjectMapper mapper;
     private final JdbcClient jdbc;
 
@@ -31,9 +38,25 @@ class GeoJsonValidator {
     }
 
     QaTypes.Validation read(InputStream input) {
-        JsonNode root;
+        byte[] rawBytes;
         try {
-            root = mapper.readTree(input);
+            rawBytes = input.readNBytes(MAX_RAW_BYTES + 1);
+        } catch (IOException e) {
+            throw QaException.badRequest("GeoJSON 파일을 읽을 수 없습니다.");
+        }
+        if (rawBytes.length > MAX_RAW_BYTES) {
+            throw tooLarge("파일 크기는 2 MiB까지 허용됩니다.");
+        }
+        preScreenJsonStream(mapper.getFactory(), rawBytes);
+
+        JsonNode root;
+        try (JsonParser treeParser = mapper.getFactory().createParser(new ByteArrayInputStream(rawBytes))) {
+            root = mapper.readTree(treeParser);
+            if (treeParser.nextToken() != null) {
+                throw QaException.badRequest("GeoJSON 본문 뒤에 불필요한 데이터가 포함되어 있습니다.");
+            }
+        } catch (QaException ex) {
+            throw ex;
         } catch (IOException e) {
             throw QaException.badRequest("GeoJSON 파일을 읽을 수 없습니다.");
         }
@@ -172,7 +195,11 @@ class GeoJsonValidator {
                 if (r.fid() != null) {
                     feat.put("id", r.fid());
                 }
-                feat.set("geometry", mapper.readTree(r.geomJson()));
+                if (r.geomJson() != null && !r.geomJson().isBlank()) {
+                    feat.set("geometry", mapper.readTree(r.geomJson()));
+                } else {
+                    feat.putNull("geometry");
+                }
                 feat.putObject("properties")
                         .put("name", r.fname())
                         .put("repaired", !r.wasValid() && r.nowValid())
@@ -329,6 +356,56 @@ class GeoJsonValidator {
     static String cleanText(String text) {
         String value = text.strip();
         return value.isEmpty() || value.length() > 120 || value.indexOf(0) >= 0 ? null : value;
+    }
+
+    /**
+     * Zero-DOM streaming pre-screen guarding against deeply nested JSON bombs, binary masquerading,
+     * and coordinate scalar floods before Jackson allocates a full JsonNode tree in heap.
+     */
+    static void preScreenJsonStream(JsonFactory factory, byte[] rawBytes) {
+        if (rawBytes == null || rawBytes.length == 0) {
+            throw QaException.badRequest("빈 파일은 업로드할 수 없습니다.");
+        }
+        int idx = 0;
+        // Skip optional UTF-8 BOM
+        if (rawBytes.length >= 3
+                && (rawBytes[0] & 0xFF) == 0xEF
+                && (rawBytes[1] & 0xFF) == 0xBB
+                && (rawBytes[2] & 0xFF) == 0xBF) {
+            idx = 3;
+        }
+        while (idx < rawBytes.length && Character.isWhitespace((char) (rawBytes[idx] & 0xFF))) {
+            idx++;
+        }
+        if (idx >= rawBytes.length || rawBytes[idx] != '{') {
+            throw QaException.badRequest("유효한 JSON 객체('{') 시그니처로 시작하는 GeoJSON 파일만 허용됩니다.");
+        }
+
+        int depth = 0;
+        int numericScalars = 0;
+        try (JsonParser parser = factory.createParser(rawBytes)) {
+            JsonToken token;
+            while ((token = parser.nextToken()) != null) {
+                if (token == JsonToken.START_OBJECT || token == JsonToken.START_ARRAY) {
+                    depth++;
+                    if (depth > MAX_JSON_NESTING_DEPTH) {
+                        throw QaException.badRequest(
+                                "비정상 JSON 중첩 깊이(" + depth + "단계)가 감지되어 스트리밍 단계에서 차단했습니다.");
+                    }
+                } else if (token == JsonToken.END_OBJECT || token == JsonToken.END_ARRAY) {
+                    depth--;
+                } else if (token.isNumeric()) {
+                    numericScalars++;
+                    if (numericScalars > MAX_STREAMING_NUMERIC_SCALARS) {
+                        throw tooLarge("파일에는 최대 " + MAX_POSITIONS + "개의 좌표를 넣을 수 있습니다.");
+                    }
+                }
+            }
+        } catch (QaException ex) {
+            throw ex;
+        } catch (IOException ex) {
+            throw QaException.badRequest("GeoJSON 구문 형식이 올바르지 않습니다.");
+        }
     }
 
     private static QaException tooLarge(String message) {

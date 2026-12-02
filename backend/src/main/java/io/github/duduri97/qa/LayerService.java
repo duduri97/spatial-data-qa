@@ -165,6 +165,21 @@ class LayerService {
     }
 
     @Transactional
+    QaTypes.VersionDetails promoteRepaired(String layer, UUID sourceVersionId) {
+        requireLayer(layer);
+        QaTypes.RepairPreview preview = repairPreview(layer, sourceVersionId);
+        if (preview.repairedCount() <= 0) {
+            throw new QaException(HttpStatus.UNPROCESSABLE_ENTITY, "ST_MakeValid로 자동 보정할 자기교차 도형이 없습니다.");
+        }
+        byte[] repairedBytes = preview.repairedGeojson().toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        QaTypes.Validation validation = validator.read(new java.io.ByteArrayInputStream(repairedBytes));
+        UUID promotedId = UUID.randomUUID();
+        QaTypes.Status status = validation.issues().isEmpty() ? QaTypes.Status.PASSED : QaTypes.Status.FAILED;
+        repository.insertVersion(layer, promotedId, status, validation);
+        return details(layer, promotedId);
+    }
+
+    @Transactional
     QaTypes.Active publish(String layer, QaTypes.PublicationRequest request) {
         requireLayer(layer);
         if (request.versionId() == null || request.expectedRevision() == null

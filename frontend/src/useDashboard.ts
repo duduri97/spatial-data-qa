@@ -71,7 +71,7 @@ export function useDashboard() {
   const [selectedIssueIndex, setSelectedIssueIndex] = useState<number | null>(null);
   const [loading, setLoading] = useState(!DEMO);
   const [detailLoading, setDetailLoading] = useState(false);
-  const [busy, setBusy] = useState<'upload' | 'publication' | null>(null);
+  const [busy, setBusy] = useState<'upload' | 'publication' | 'repair' | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const detailRequest = useRef(0);
   const locked = useRef(false);
@@ -204,6 +204,47 @@ export function useDashboard() {
     }
   }
 
+  async function promoteRepaired() {
+    if (!review || !repairPreview || repairPreview.repairedCount <= 0 || loading || locked.current) return;
+    if (DEMO) {
+      await loadVersion('v2');
+      setNotice({
+        tone: 'success',
+        text: 'ST_MakeValid 위상 자동 보정 시뮬레이션이 적용되어 검증 통과 후보(v2, 오류 -3건 해결)로 전환되었습니다.',
+      });
+      return;
+    }
+    locked.current = true;
+    ++detailRequest.current;
+    setBusy('repair');
+    setNotice(null);
+    try {
+      const promoted = await api.promoteRepaired(review.versionId);
+      setDashboard((previous) => ({
+        ...previous,
+        versions: [promoted, ...previous.versions.filter(({ versionId }) => versionId !== promoted.versionId)],
+      }));
+      setReview(promoted);
+      const [nextRepair, nextDelta] = await Promise.all([
+        api.repairPreview(promoted.versionId).catch(() => null),
+        api.versionDelta(promoted.versionId, review.versionId).catch(() => null),
+      ]);
+      setRepairPreview(nextRepair);
+      setVersionDelta(nextDelta);
+      setSelectedIssueIndex(null);
+      setNotice(
+        promoted.status === 'PASSED'
+          ? { tone: 'success', text: `ST_MakeValid 보정본(${versionLabel(promoted.versionId)})이 생성되어 즉시 배포할 수 있습니다.` }
+          : { tone: 'warning', text: '도형 자기교차는 보정되었으나 속성 오류(ID·이름)가 남아 있어 추가 확인이 필요합니다.' }
+      );
+    } catch (error: unknown) {
+      setNotice({ tone: 'error', text: errorMessage(error) });
+    } finally {
+      setBusy(null);
+      locked.current = false;
+    }
+  }
+
   return {
     active,
     versions,
@@ -224,6 +265,7 @@ export function useDashboard() {
     refresh,
     loadVersion,
     upload,
+    promoteRepaired,
     publish,
   };
 }
