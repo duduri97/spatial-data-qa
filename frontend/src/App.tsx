@@ -75,7 +75,7 @@ export function App() {
       </aside>
       <main className="main-content" id="main-content">
         <header className="topbar">
-          <span className="breadcrumb"><Layers3 size={15} />레이어<ChevronRight size={13} />설비 안전구역 <span className="small-badge">v1.6 · PostGIS</span></span>
+          <span className="breadcrumb"><Layers3 size={15} />레이어<ChevronRight size={13} />설비 안전구역 <span className="small-badge">v1.7 · PostGIS</span></span>
           {DEMO ? (
             <span className="environment-label"><ShieldCheck size={15} />인터랙티브 시뮬레이션 데모</span>
           ) : (
@@ -91,18 +91,39 @@ export function App() {
                 <h1 id="overview-title">설비 안전구역</h1>
                 <p>레이어 검증 결과를 확인하고 배포 버전을 관리합니다.</p>
               </div>
-              {!DEMO && <>
-                <input ref={fileInput} type="file" accept=".geojson,.json,application/geo+json,application/json" hidden
-                  onChange={(event) => {
-                    const file = event.currentTarget.files?.[0];
-                    event.currentTarget.value = '';
-                    if (file) void state.upload(file);
-                  }} />
-                <button type="button" className="button primary upload-button" onClick={() => fileInput.current?.click()} disabled={loading || !!busy}>
-                  {busy === 'upload' ? <LoaderCircle size={17} className="spin" /> : <UploadCloud size={17} />}
-                  {busy === 'upload' ? '파일 검증 중' : 'GeoJSON 업로드'}
-                </button>
-              </>}
+              <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                {review && (
+                  <button
+                    type="button"
+                    className="button button-quiet"
+                    onClick={() => {
+                      const features = review.geojson?.features ?? [];
+                      const ndjson = features.map((f) => JSON.stringify(f)).join('\n');
+                      const blob = new Blob([ndjson], { type: 'application/x-ndjson;charset=utf-8' });
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement('a');
+                      a.href = url;
+                      a.download = `equipment-safety-zones-${review.versionId.slice(0, 8)}.ndjson`;
+                      a.click();
+                      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+                    }}
+                  >
+                    NDJSON 스트림 내보내기
+                  </button>
+                )}
+                {!DEMO && <>
+                  <input ref={fileInput} type="file" accept=".geojson,.json,application/geo+json,application/json" hidden
+                    onChange={(event) => {
+                      const file = event.currentTarget.files?.[0];
+                      event.currentTarget.value = '';
+                      if (file) void state.upload(file);
+                    }} />
+                  <button type="button" className="button primary upload-button" onClick={() => fileInput.current?.click()} disabled={loading || !!busy}>
+                    {busy === 'upload' ? <LoaderCircle size={17} className="spin" /> : <UploadCloud size={17} />}
+                    {busy === 'upload' ? '파일 검증 중' : 'GeoJSON 업로드'}
+                  </button>
+                </>}
+              </div>
             </div>
             <div className="metrics" aria-label="레이어 상태">
               <div className="metric">

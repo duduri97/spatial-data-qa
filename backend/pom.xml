@@ -11,7 +11,7 @@
     </parent>
     <groupId>io.github.duduri97</groupId>
     <artifactId>spatial-data-qa</artifactId>
-    <version>1.6.0</version>
+    <version>1.7.0</version>
     <name>spatial-data-qa</name>
     <description>PostGIS topology QA, ST_MakeValid auto-repair promotion, streaming DoS guard, Round Delta, and Outbox sync</description>
     <properties>

@@ -2,6 +2,11 @@
 
 All notable changes to `spatial-data-qa` will be documented in this file.
 
+## [1.7.0] - 2026-12-02
+
+### Added
+- **Streaming GeoJSON / NDJSON Layer Export** (`GET /api/v1/layers/{layer}/versions/{versionId}/export?format=geojson|ndjson`): streams validated features via `StreamingResponseBody` with `CWE-113`-sanitized `Content-Disposition` filenames, paired with a 1-click NDJSON export button in the QA dashboard (Live & GitHub Pages `DEMO`).
+
 ## [1.6.0] - 2026-12-02
 
 ### Added
