@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { trackPortfolioAction } from './portfolioAnalytics';
 import {
   api,
   ApiError,
@@ -129,6 +130,7 @@ export function useDashboard() {
         setReview(detail);
         setRepairPreview(repair);
         setVersionDelta(delta);
+        return true;
       }
     } catch (error: unknown) {
       if (current === detailRequest.current) setNotice({ tone: 'error', text: errorMessage(error) });
@@ -207,7 +209,8 @@ export function useDashboard() {
   async function promoteRepaired() {
     if (!review || !repairPreview || repairPreview.repairedCount <= 0 || loading || locked.current) return;
     if (DEMO) {
-      await loadVersion('v2');
+      if (!await loadVersion('v2')) return;
+      trackPortfolioAction('qa_repair_succeeded');
       setNotice({
         tone: 'success',
         text: 'ST_MakeValid 위상 자동 보정 시뮬레이션이 적용되어 검증 통과 후보(v2, 오류 -3건 해결)로 전환되었습니다.',

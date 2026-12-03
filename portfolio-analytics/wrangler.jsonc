@@ -1,0 +1,11 @@
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "portfolio-demo-analytics",
+  "main": "src/worker.mjs",
+  "compatibility_date": "2026-12-03",
+  "workers_dev": true,
+  "observability": { "enabled": false },
+  "analytics_engine_datasets": [
+    { "binding": "METRICS", "dataset": "portfolio_demo_events" }
+  ]
+}

@@ -7,6 +7,7 @@ import {
 import { dateLabel, DEMO, versionLabel } from './data';
 import type { ValidationIssue, VersionDetail, VersionSummary } from './data';
 import { useDashboard } from './useDashboard';
+import { trackPortfolioAction } from './portfolioAnalytics';
 const ZoneMap = lazy(() => import('./ZoneMap').then(({ ZoneMap }) => ({ default: ZoneMap })));
 
 const EMPTY_ISSUES: VersionDetail['issues'] = [];
@@ -197,7 +198,10 @@ export function App() {
                       {issues.map((issue, index) => (
                         <li key={`${issue.featureIndex}-${issue.code}-${index}`}>
                           <IssueItem issue={issue} selected={selectedIssueIndex === index}
-                            onSelect={() => state.setSelectedIssueIndex(index)} />
+                            onSelect={() => {
+                              state.setSelectedIssueIndex(index);
+                              trackPortfolioAction('qa_issue_selected');
+                            }} />
                         </li>
                       ))}
                     </ul>

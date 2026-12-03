@@ -31,7 +31,9 @@ jobs:
       - working-directory: frontend
         env:
           VITE_DEMO_MODE: 'true'
+          VITE_PORTFOLIO_ANALYTICS_URL: https://portfolio-demo-analytics.duduri97-portfolio.workers.dev/event
         run: npm ci && npm test && npm run build
+      - run: node --test portfolio-analytics/src/worker.test.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:

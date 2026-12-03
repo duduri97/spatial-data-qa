@@ -1,0 +1,82 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+function setupPage(href: string) {
+  const documentHandlers = new Map<string, (event: Event) => void>();
+  const windowHandlers = new Map<string, () => void>();
+  const page = {
+    referrer: '',
+    visibilityState: 'visible',
+    addEventListener: (name: string, handler: (event: Event) => void) => documentHandlers.set(name, handler),
+  };
+  const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+  vi.stubGlobal('window', {
+    location: new URL(href),
+    setInterval,
+    addEventListener: (name: string, handler: () => void) => windowHandlers.set(name, handler),
+  });
+  vi.stubGlobal('document', page);
+  vi.stubGlobal('navigator', {});
+  vi.stubGlobal('fetch', fetchMock);
+  const activity = () => documentHandlers.get('pointerdown')?.({ isTrusted: true } as Event);
+  const visible = (value: boolean) => {
+    page.visibilityState = value ? 'visible' : 'hidden';
+    documentHandlers.get('visibilitychange')?.(new Event('visibilitychange'));
+  };
+  const events = () => fetchMock.mock.calls.map(([, request]) => JSON.parse(request.body));
+  return { activity, visible, events };
+}
+
+describe('public demo analytics', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    vi.useFakeTimers({ toFake: ['setInterval', 'performance'] });
+    vi.stubEnv('VITE_PORTFOLIO_ANALYTICS_URL', 'https://collector.example/event');
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it('counts one page open and one of each action, with test records labeled separately', async () => {
+    const page = setupPage('https://duduri97.github.io/realtime-3d-twin/?analytics=test&from=blog#preset=filter');
+    const { startPortfolioAnalytics, trackPortfolioAction } = await import('./portfolioAnalytics');
+    startPortfolioAnalytics('twin');
+    startPortfolioAnalytics('twin');
+    trackPortfolioAction('twin_preset_selected', 'replay');
+    trackPortfolioAction('twin_preset_selected', 'filter');
+    expect(page.events()).toEqual([
+      { site: 'twin', event: 'page_open', environment: 'test', source: 'blog', entry: 'filter', scenario: 'none' },
+      { site: 'twin', event: 'first_action', environment: 'test', source: 'blog', entry: 'filter', scenario: 'none' },
+      { site: 'twin', event: 'twin_preset_selected', environment: 'test', source: 'blog', entry: 'filter', scenario: 'replay' },
+    ]);
+  });
+
+  it('pauses timing when hidden and stops counting after the inactivity window', async () => {
+    const page = setupPage('https://duduri97.github.io/spatial-data-qa/');
+    const { startPortfolioAnalytics } = await import('./portfolioAnalytics');
+    startPortfolioAnalytics('qa');
+    vi.advanceTimersByTime(60_000);
+    expect(page.events().map(({ event }) => event)).toEqual(['page_open']);
+    page.activity();
+    vi.advanceTimersByTime(16_000);
+    page.visible(false);
+    vi.advanceTimersByTime(60_000);
+    expect(page.events().map(({ event }) => event)).toEqual(['page_open', 'active_15s']);
+    page.visible(true);
+    page.activity();
+    vi.advanceTimersByTime(70_000);
+    expect(page.events().map(({ event }) => event)).toEqual(['page_open', 'active_15s', 'active_15s', 'active_30s', 'active_15s']);
+  });
+
+  it('respects opt-out and does not collect from local or other origins', async () => {
+    const optedOut = setupPage('https://duduri97.github.io/spatial-data-qa/?analytics=off');
+    const { startPortfolioAnalytics } = await import('./portfolioAnalytics');
+    startPortfolioAnalytics('qa');
+    expect(optedOut.events()).toEqual([]);
+    const local = setupPage('http://localhost:4174/spatial-data-qa/');
+    startPortfolioAnalytics('qa');
+    expect(local.events()).toEqual([]);
+  });
+});

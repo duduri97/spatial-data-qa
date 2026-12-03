@@ -1,0 +1,69 @@
+const ORIGIN = 'https://duduri97.github.io';
+const MAX_BYTES = 512;
+const COMMON_EVENTS = new Set(['page_open', 'active_15s', 'active_30s', 'first_action']);
+const SITE_EVENTS = new Map([
+  ['qa', new Set(['qa_issue_selected', 'qa_repair_succeeded'])],
+  ['twin', new Set(['twin_preset_selected', 'twin_equipment_selected', 'twin_replay_started'])],
+]);
+const SOURCES = new Set(['direct', 'github', 'notion', 'blog', 'portfolio', 'other']);
+const PRESETS = new Set(['subsurface', 'parallel', 'filter', 'monitor', 'replay', 'reconcile', 'auth']);
+const ENVIRONMENTS = new Set(['production', 'test']);
+const HEADERS = {
+  'Access-Control-Allow-Origin': ORIGIN,
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type',
+  'Cache-Control': 'no-store',
+  'Vary': 'Origin',
+};
+
+function validEvent(data) {
+  if (data === null || typeof data !== 'object' || Object.keys(data).length !== 6) return false;
+  const { site, event, source, environment, entry, scenario } = data;
+  const events = SITE_EVENTS.get(site);
+  return events && (COMMON_EVENTS.has(event) || events.has(event)) &&
+    SOURCES.has(source) && ENVIRONMENTS.has(environment) &&
+    (entry === 'default' || (site === 'twin' && PRESETS.has(entry))) &&
+    (event === 'twin_preset_selected' ? PRESETS.has(scenario) : scenario === 'none');
+}
+
+async function readEvent(request) {
+  if (Number(request.headers.get('content-length')) > MAX_BYTES || !request.body) return undefined;
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder();
+  let text = '';
+  let length = 0;
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    length += value.byteLength;
+    if (length > MAX_BYTES) {
+      await reader.cancel();
+      return undefined;
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+  return JSON.parse(text + decoder.decode());
+}
+
+export default {
+  async fetch(request, env) {
+    if (new URL(request.url).pathname !== '/event') return new Response(null, { status: 404 });
+    if (request.headers.get('origin') !== ORIGIN) return new Response(null, { status: 403 });
+    const respond = (status) => new Response(null, { status, headers: HEADERS });
+    if (request.method === 'OPTIONS') return respond(204);
+    if (request.method !== 'POST') return respond(405);
+    if (request.headers.get('Sec-GPC') === '1' || request.headers.get('DNT') === '1') return respond(204);
+    if (!request.headers.get('content-type')?.toLowerCase().startsWith('text/plain')) return respond(415);
+
+    const data = await readEvent(request).catch(() => undefined);
+    if (!validEvent(data)) return respond(400);
+
+    const { site, event, source, environment, entry, scenario } = data;
+    env.METRICS.writeDataPoint({
+      indexes: [`${site}:${environment}`],
+      blobs: [site, event, source, environment, entry, scenario],
+      doubles: [1, event === 'active_15s' ? 15 : 0],
+    });
+    return respond(204);
+  },
+};
