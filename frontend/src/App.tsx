@@ -76,7 +76,7 @@ export function App() {
       </aside>
       <main className="main-content" id="main-content">
         <header className="topbar">
-          <span className="breadcrumb"><Layers3 size={15} />레이어<ChevronRight size={13} />설비 안전구역 <span className="small-badge">v1.7 · PostGIS</span></span>
+          <span className="breadcrumb"><Layers3 size={15} />레이어<ChevronRight size={13} />설비 안전구역 <span className="small-badge">PostGIS 검증</span></span>
           {DEMO ? (
             <span className="environment-label"><ShieldCheck size={15} />인터랙티브 시뮬레이션 데모</span>
           ) : (
@@ -265,7 +265,7 @@ export function App() {
                     </tbody>
                   </table>
                 </div>
-              ) : <p className="table-empty">{loading ? '이력을 불러오는 중입니다.' : '배포 이력이 없습니다.'}</p>}
+              ) : <p className="table-empty">{loading ? '이력을 불러오는 중입니다.' : '아직 배포 이력이 없습니다. 검증을 통과한 버전을 배포하면 여기에 기록됩니다.'}</p>}
             </div>
           </section>
           <footer className="footer"><Clock3 size={14} />시각은 한국 표준시로 표시됩니다.</footer>

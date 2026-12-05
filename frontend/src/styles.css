@@ -167,7 +167,9 @@ html { scroll-padding-top: 18px; }
 .panel-heading h2 svg { color: #a0b6c8; }
 .small-badge, .version-tag { display: inline-flex; border-radius: 5px; padding: 3px 5px; background: #273545; color: #d1deea; font-size: 10px; white-space: nowrap; }
 .version-tag { background: #293a4b; color: #dce8f2; font: 11px/1.3 ui-monospace, "Cascadia Mono", monospace; }
-.map-stage { position: relative; height: clamp(334px, 45vh, 500px); overflow: hidden; isolation: isolate; border-radius: 0 0 10px 10px; color-scheme: light; background: #e5eded; }
+.map-panel { display: flex; flex-direction: column; }
+.map-panel > .map-stage { flex: 1 1 auto; }
+.map-stage { position: relative; height: auto; min-height: clamp(334px, 45vh, 500px); overflow: hidden; isolation: isolate; border-radius: 0 0 10px 10px; color-scheme: light; background: #e5eded; }
 .map-canvas { position: absolute; inset: 0; background: #e5eded; }
 .map-canvas:focus-visible { outline: 3px solid #195e56; outline-offset: -3px; }
 .map-legend { position: absolute; left: 10px; top: 10px; display: flex; flex-wrap: wrap; gap: 5px 9px; max-width: calc(100% - 58px); align-items: center; background: #f8fbfaee; color: #19353e; border: 1px solid #b3c6ca; border-radius: 6px; padding: 6px 8px; box-shadow: 0 2px 6px #294c5920; pointer-events: none; }
@@ -214,7 +216,9 @@ html { scroll-padding-top: 18px; }
 .empty-panel p { font-size: 12px; }
 .empty-panel.compact { min-height: 100px; }
 .review-actions { display: flex; justify-content: flex-end; padding: 12px 13px; margin-top: auto; border-top: 1px solid var(--border); }
-.ledger { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; margin-top: 14px; align-items: start; }
+.ledger { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; margin-top: 14px; align-items: stretch; }
+.ledger .panel { display: flex; flex-direction: column; }
+.ledger .panel > .table-empty { flex: 1; display: grid; place-items: center; text-align: center; line-height: 1.6; }
 .table-scroll { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; text-align: left; font-size: 11px; white-space: nowrap; }
 thead { background: #212d3b; color: #b7c9d8; }
@@ -274,7 +278,7 @@ tr[data-selected] { background: #23343f; }
   .metric small { font-size: 9px; }
   .metric-icon { display: none; }
   .panel-heading { min-height: 43px; }
-  .map-stage { height: 330px; }
+  .map-stage { min-height: 330px; }
   .workspace, .ledger { gap: 8px; margin-top: 10px; }
 }
 
