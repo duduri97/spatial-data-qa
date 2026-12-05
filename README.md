@@ -9,10 +9,10 @@ PostGIS 기반 **공간데이터 위상 검수(`ST_IsValidDetail` · `ST_Overlap
 
 ![공간데이터 QA 대시보드 프리뷰](docs/preview-v160-qa.png)
 
-## 핵심 설계 포인트 (`v1.6.0`)
+## 핵심 설계 포인트
 
-1. **Jackson 스트리밍 좌표 폭탄(DoS) 가드 & 다중 위상 검수 (`v1.6.0`)**: DOM 트리 생성 전 `JsonParser` 스트리밍 패스로 비정상 중첩 깊이·좌표 스칼라 폭탄·비-JSON 시그니처를 `O(1)` 메모리에서 선차단한 뒤, PostGIS `ST_IsValidDetail` 자기교차 정점 추출과 `ST_Overlaps` 중첩 검출을 수행합니다.
-2. **PostGIS `ST_MakeValid` 원클릭 보정본 승격 & `EPSG:5186` 면적 검증 (`v1.6.0`)**: 서울 위도(`37.566°N`) Web Mercator(`EPSG:3857`) **`+59.1%` 면적 왜곡**을 중부원점(`EPSG:5186`) 미터 투영으로 바로잡고, `POST /versions/{id}/promote-repaired`로 자기교차 도형을 자동 보정·재검증해 즉시 배포 가능한 후보 버전을 생성합니다.
+1. **Jackson 스트리밍 좌표 폭탄(DoS) 가드 & 다중 위상 검수**: DOM 트리 생성 전 `JsonParser` 스트리밍 패스로 비정상 중첩 깊이·좌표 스칼라 폭탄·비-JSON 시그니처를 `O(1)` 메모리에서 선차단한 뒤, PostGIS `ST_IsValidDetail` 자기교차 정점 추출과 `ST_Overlaps` 중첩 검출을 수행합니다.
+2. **PostGIS `ST_MakeValid` 원클릭 보정본 승격 & `EPSG:5186` 면적 검증**: 서울 위도(`37.566°N`) Web Mercator(`EPSG:3857`) **`+59.1%` 면적 왜곡**을 중부원점(`EPSG:5186`) 미터 투영으로 바로잡고, `POST /versions/{id}/promote-repaired`로 자기교차 도형을 자동 보정·재검증해 즉시 배포 가능한 후보 버전을 생성합니다.
 3. **낙관적 리비전(`409`) 제어 & 비원자적 게이트웨이 아웃박스 보상(`gateway_sync_outbox`)**:
    - 동일 리비전에 대한 동시 배포 경합 시 정확히 1건만 승인(`200`)하고 나머지는 `409 Conflict`로 차단합니다.
    - DB 커밋 이후(`TransactionSynchronization.afterCommit`)에만 하위 게이트웨이(`:8080`) 캐시 무효화 웹훅을 호출해 DB 커넥션 점유를 막고, 타임아웃·장애 시 `COMPENSATED_PENDING_RETRY` 아웃박스 기록 및 `/sync-retry` 재구동을 지원합니다.
@@ -33,12 +33,12 @@ docker compose up --build
 | --- | --- |
 | `POST /versions` | multipart GeoJSON 업로드 및 위상·중첩 검증 (`X-QA-Client: dashboard`, 최대 2 MiB) |
 | `GET /versions` · `GET /versions/{id}` | 버전 목록, GeoJSON 미리보기 및 오류 위치 좌표 조회 |
-| `GET /versions/{id}/delta` | **이전 검수 차수 대비 위상·속성 오류 증감(`RESOLVED` / `NEW` / `PERSISTENT`) 정량 비교 (`v1.5.0`)** |
-| `GET /versions/{id}/repair-preview` | **PostGIS `ST_MakeValid` 보정 미리보기 및 `EPSG:5186` vs `3857` 면적 왜곡률 조회 (`v1.4.0`)** |
-| `POST /versions/{id}/promote-repaired` | **자기교차 도형 `ST_MakeValid` 자동 보정·재검증 후 신규 후보 버전 원클릭 승격 (`v1.6.0`)** |
+| `GET /versions/{id}/delta` | **이전 검수 차수 대비 위상·속성 오류 증감(`RESOLVED` / `NEW` / `PERSISTENT`) 정량 비교** |
+| `GET /versions/{id}/repair-preview` | **PostGIS `ST_MakeValid` 보정 미리보기 및 `EPSG:5186` vs `3857` 면적 왜곡률 조회** |
+| `POST /versions/{id}/promote-repaired` | **자기교차 도형 `ST_MakeValid` 자동 보정·재검증 후 신규 후보 버전 원클릭 승격** |
 | `GET /active` | 현재 배포된 활성 버전 ID · 리비전 · GeoJSON 조회 (`spatial-openapi-sdk` 연동) |
 | `POST /publications` | 낙관적 리비전 기반 `PUBLISH` / `ROLLBACK` 전환 (`409` 충돌 방어 + `afterCommit` 웹훅) |
-| `GET /sync-status` · `POST /sync-retry` | **하위 게이트웨이 캐시 무효화 아웃박스 상태 조회 및 실패 건 재동기화 (`v1.4.0`)** |
+| `GET /sync-status` · `POST /sync-retry` | **하위 게이트웨이 캐시 무효화 아웃박스 상태 조회 및 실패 건 재동기화** |
 
 ## 4-Repo 생태계 연동
 
