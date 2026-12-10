@@ -4,7 +4,7 @@ import {
   Database, FileCheck2, FileWarning, History, Layers3, LoaderCircle, MapPin, RefreshCw,
   RotateCcw, ScanLine, ShieldCheck, UploadCloud,
 } from 'lucide-react';
-import { dateLabel, DEMO, versionLabel } from './data';
+import { dateLabel, DEMO, samples, versionLabel } from './data';
 import type { ValidationIssue, VersionDetail, VersionSummary } from './data';
 import { useDashboard } from './useDashboard';
 import { trackPortfolioAction } from './portfolioAnalytics';
@@ -51,7 +51,22 @@ export function App() {
   const issues = review?.issues ?? EMPTY_ISSUES;
   const fileInput = useRef<HTMLInputElement>(null);
   const confirmation = useRef<HTMLDialogElement>(null);
+  const mapHeading = useRef<HTMLHeadingElement>(null);
   const rollback = state.action === 'ROLLBACK';
+
+  function selectIssue(index: number) {
+    state.setSelectedIssueIndex(index);
+    trackPortfolioAction('qa_issue_selected');
+  }
+
+  async function showSampleIssue() {
+    const sample = samples[1];
+    const index = sample.issues.findIndex((issue) => issue.location);
+    if (index === -1) return;
+    if (review?.versionId !== sample.versionId && !(await state.loadVersion(sample.versionId))) return;
+    selectIssue(index);
+    mapHeading.current?.focus();
+  }
 
   return (
     <div className="shell">
@@ -93,6 +108,12 @@ export function App() {
                 <p>레이어 검증 결과를 확인하고 배포 버전을 관리합니다.</p>
               </div>
               <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                {DEMO && (
+                  <button type="button" className="button primary" onClick={() => { void showSampleIssue(); }}
+                    disabled={detailLoading || !!busy}>
+                    <MapPin size={17} />샘플 오류 보기
+                  </button>
+                )}
                 {review && (
                   <button
                     type="button"
@@ -148,7 +169,7 @@ export function App() {
 
           <section className="workspace" aria-label="지도와 검증 결과">
             <div className="panel map-panel">
-              <div className="panel-heading"><h2><MapPin size={18} />레이어 지도</h2><span className="small-badge">설비 안전구역</span></div>
+              <div className="panel-heading"><h2 ref={mapHeading} tabIndex={-1}><MapPin size={18} />레이어 지도</h2><span className="small-badge">설비 안전구역</span></div>
               <Suspense fallback={<div className="map-stage map-loading" role="status">지도를 불러오는 중입니다.</div>}><ZoneMap active={active?.geojson ?? null} review={state.isActiveReview ? null : review?.geojson ?? null}
                 issues={issues} selectedIssue={selectedIssueIndex == null ? null : issues[selectedIssueIndex] ?? null} /></Suspense>
             </div>
@@ -198,10 +219,7 @@ export function App() {
                       {issues.map((issue, index) => (
                         <li key={`${issue.featureIndex}-${issue.code}-${index}`}>
                           <IssueItem issue={issue} selected={selectedIssueIndex === index}
-                            onSelect={() => {
-                              state.setSelectedIssueIndex(index);
-                              trackPortfolioAction('qa_issue_selected');
-                            }} />
+                            onSelect={() => selectIssue(index)} />
                         </li>
                       ))}
                     </ul>
