@@ -3,7 +3,7 @@
 [![Verify MVP & PostGIS](https://github.com/duduri97/spatial-data-qa/actions/workflows/ci.yml/badge.svg)](https://github.com/duduri97/spatial-data-qa/actions/workflows/ci.yml)
 [![Deploy Demo](https://github.com/duduri97/spatial-data-qa/actions/workflows/pages.yml/badge.svg)](https://github.com/duduri97/spatial-data-qa/actions/workflows/pages.yml)
 
-**라이브 데모**: https://duduri97.github.io/spatial-data-qa/
+**라이브 데모**: [https://duduri97.github.io/spatial-data-qa/](https://duduri97.github.io/spatial-data-qa/?from=github)
 
 PostGIS 기반 **공간데이터 위상 검수(`ST_IsValidDetail` · `ST_Overlaps`), 위상 자동 보정(`ST_MakeValid`) 및 한국 중부원점(`EPSG:5186`) 정밀 면적 검증, 낙관적 리비전(`409 Conflict`) 배포·롤백, 그리고 비원자적 게이트웨이 동기화 보상 아웃박스(`Outbox`)** 대시보드입니다. 모든 피처는 클린룸 합성 데이터입니다.
 
@@ -31,7 +31,7 @@ docker compose up --build
 ```
 
 - QA 대시보드: `http://127.0.0.1:5174` · QA API: `http://127.0.0.1:8082` · PostGIS: `127.0.0.1:55432`
-- 읽기 전용 온라인 시연: https://duduri97.github.io/spatial-data-qa/
+- 읽기 전용 온라인 시연: [https://duduri97.github.io/spatial-data-qa/](https://duduri97.github.io/spatial-data-qa/?from=github)
 
 ## 주요 API (`/api/v1/layers/equipment-safety-zones`)
 
