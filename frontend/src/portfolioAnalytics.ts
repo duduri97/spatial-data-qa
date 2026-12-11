@@ -1,12 +1,13 @@
 type Site = 'qa' | 'twin';
 type Action = 'qa_issue_selected' | 'qa_repair_succeeded' | 'twin_preset_selected' | 'twin_equipment_selected' | 'twin_replay_started';
-type EventName = Action | 'page_open' | 'active_15s' | 'active_30s' | 'first_action';
+type EventName = Action | 'page_open' | 'active_15s' | 'active_30s' | 'first_action' | 'qa_crs_result_copied';
 
-const SOURCES = new Set(['github', 'notion', 'blog', 'portfolio']);
+const SOURCES = new Set(['github', 'notion', 'blog', 'portfolio', 'geeknews']);
 const PRESETS = new Set(['subsurface', 'parallel', 'filter', 'monitor', 'replay', 'reconcile', 'auth']);
 const ACTIVITY_WINDOW = 30_000;
 const INTERVAL = 15_000;
 const ACTIONS_SEEN = new Set<Action>();
+let coordinateCopySeen = false;
 let send: ((event: EventName, scenario?: string) => void) | undefined;
 
 function inboundSource(url: URL, referrer: string): string {
@@ -18,6 +19,7 @@ function inboundSource(url: URL, referrer: string): string {
     if (host === 'github.com' || host === 'www.github.com') return 'github';
     if (host === 'notion.so' || host.endsWith('.notion.so') || host.endsWith('.notion.site') || host === 'app.notion.com') return 'notion';
     if (host === 'dudurian.tistory.com') return 'blog';
+    if (host === 'news.hada.io') return 'geeknews';
     if (host === 'duduri97.github.io') return 'portfolio';
   } catch {
     return 'other';
@@ -104,4 +106,10 @@ export function trackPortfolioAction(event: Action, preset = 'none') {
   if (ACTIONS_SEEN.size === 0) send('first_action');
   ACTIONS_SEEN.add(event);
   send(event, PRESETS.has(preset) ? preset : 'none');
+}
+
+export function trackCoordinateResultCopy() {
+  if (!send || document.visibilityState !== 'visible' || coordinateCopySeen) return;
+  coordinateCopySeen = true;
+  send('qa_crs_result_copied');
 }

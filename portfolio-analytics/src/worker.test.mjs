@@ -27,11 +27,24 @@ test('records accepted events, and a time interval contributes exactly 15 second
   }]);
 });
 
+test('records GeekNews visits and coordinate copies in the test dataset slice', async () => {
+  for (const event of ['page_open', 'qa_crs_result_copied']) {
+    const result = await run({ ...base, event, source: 'geeknews' });
+    assert.equal(result.response.status, 204);
+    assert.deepEqual(result.writes, [{
+      indexes: ['qa:test'],
+      blobs: ['qa', event, 'geeknews', 'test', 'default', 'none'],
+      doubles: [1, 0],
+    }]);
+  }
+});
+
 test('rejects unknown data, oversized payloads and other apps; honors privacy headers', async () => {
   for (const [body, headers, expected] of [
     [{ ...base, coordinates: [0, 1] }, {}, 400],
     [{ ...base, source: 'a'.repeat(512) }, {}, 400],
     [{ ...base, event: 'twin_equipment_selected' }, {}, 400],
+    [{ ...base, site: 'twin', event: 'qa_crs_result_copied' }, {}, 400],
     [base, { origin: 'https://other.example' }, 403],
     [base, { 'Sec-GPC': '1' }, 204],
     [base, { DNT: '1' }, 204],

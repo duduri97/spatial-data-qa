@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { trackCoordinateResultCopy } from './portfolioAnalytics';
 import {
   auditClientFileSafety,
   batchTransformCsv,
@@ -150,8 +151,16 @@ export function GeoToolWorkbench({ pickedLonLat }: { pickedLonLat?: [number, num
     [securitySampleName, securitySampleBody]
   );
 
-  const copyText = (key: string, text: string) => {
-    void navigator.clipboard?.writeText(text);
+  const copyText = async (key: string, text: string) => {
+    if (!navigator.clipboard) return;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      return;
+    }
+    if (key === 'single' || (key === 'csv' && batchResult.rows.length > 0)) {
+      trackCoordinateResultCopy();
+    }
     setCopiedKey(key);
     window.setTimeout(() => setCopiedKey(null), 1500);
   };

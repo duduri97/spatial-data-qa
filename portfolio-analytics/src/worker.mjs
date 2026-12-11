@@ -2,10 +2,10 @@ const ORIGIN = 'https://duduri97.github.io';
 const MAX_BYTES = 512;
 const COMMON_EVENTS = new Set(['page_open', 'active_15s', 'active_30s', 'first_action']);
 const SITE_EVENTS = new Map([
-  ['qa', new Set(['qa_issue_selected', 'qa_repair_succeeded'])],
+  ['qa', new Set(['qa_issue_selected', 'qa_repair_succeeded', 'qa_crs_result_copied'])],
   ['twin', new Set(['twin_preset_selected', 'twin_equipment_selected', 'twin_replay_started'])],
 ]);
-const SOURCES = new Set(['direct', 'github', 'notion', 'blog', 'portfolio', 'other']);
+const SOURCES = new Set(['direct', 'github', 'notion', 'blog', 'portfolio', 'geeknews', 'other']);
 const PRESETS = new Set(['subsurface', 'parallel', 'filter', 'monitor', 'replay', 'reconcile', 'auth']);
 const ENVIRONMENTS = new Set(['production', 'test']);
 const HEADERS = {

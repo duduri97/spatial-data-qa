@@ -53,6 +53,22 @@ describe('public demo analytics', () => {
     ]);
   });
 
+  it('records the first successful coordinate copy separately from existing QA actions', async () => {
+    const page = setupPage('https://duduri97.github.io/spatial-data-qa/?from=geeknews&analytics=test#crs-tools');
+    const { startPortfolioAnalytics, trackCoordinateResultCopy, trackPortfolioAction } = await import('./portfolioAnalytics');
+    startPortfolioAnalytics('qa');
+    trackCoordinateResultCopy();
+    trackCoordinateResultCopy();
+    trackPortfolioAction('qa_issue_selected');
+    const metadata = { site: 'qa', environment: 'test', source: 'geeknews', entry: 'default', scenario: 'none' };
+    expect(page.events()).toEqual([
+      { ...metadata, event: 'page_open' },
+      { ...metadata, event: 'qa_crs_result_copied' },
+      { ...metadata, event: 'first_action' },
+      { ...metadata, event: 'qa_issue_selected' },
+    ]);
+  });
+
   it('pauses timing when hidden and stops counting after the inactivity window', async () => {
     const page = setupPage('https://duduri97.github.io/spatial-data-qa/');
     const { startPortfolioAnalytics } = await import('./portfolioAnalytics');
