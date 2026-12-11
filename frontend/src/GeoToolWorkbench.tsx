@@ -46,6 +46,49 @@ export function GeoToolWorkbench({ pickedLonLat }: { pickedLonLat?: [number, num
   const [rawStackTrace, setRawStackTrace] = useState(
     'SQLTransientConnectionException: HikariPool-1 timeout user=ops@example.com ip=10.20.30.40 bearer eyJhbGciOi req=918273'
   );
+  const [bufferRadiusM, setBufferRadiusM] = useState(300);
+  const [targetLon2, setTargetLon2] = useState('126.9820');
+  const [targetLat2, setTargetLat2] = useState('37.5690');
+  const [playgroundOp, setPlaygroundOp] = useState<'SPATIAL_LAYERS' | 'TRANSFORM_CRS' | 'ANALYSIS_TYPES' | 'MVT_COMPARE'>('MVT_COMPARE');
+
+  const spatialAnalysisLocal = useMemo(() => {
+    const lon1 = Number(singleX) || 126.978;
+    const lat1 = Number(singleY) || 37.5665;
+    const lon2 = Number(targetLon2) || 126.982;
+    const lat2 = Number(targetLat2) || 37.569;
+    const r = Math.max(10, Math.min(50_000, bufferRadiusM));
+    const toRad = (d: number) => (d * Math.PI) / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+    const distM = 2 * 6_371_008.8 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    const bufferAreaSqm = Math.PI * r * r;
+    const intersects = distM <= r * 2;
+    const dLatDeg = r / 111_320;
+    const dLonDeg = r / (111_320 * Math.max(0.1, Math.cos(toRad(lat1))));
+    const ring = Array.from({ length: 13 }, (_, i) => {
+      const ang = (2 * Math.PI * i) / 12;
+      return [Number((lon1 + dLonDeg * Math.cos(ang)).toFixed(6)), Number((lat1 + dLatDeg * Math.sin(ang)).toFixed(6))];
+    });
+    const bufferGeoJson = JSON.stringify(
+      { type: 'Feature', properties: { radiusMeters: r }, geometry: { type: 'Polygon', coordinates: [ring] } },
+      null,
+      2
+    );
+    return { distM: distM.toFixed(1), bufferAreaSqm: Math.round(bufferAreaSqm).toLocaleString('ko-KR'), intersects, bufferGeoJson };
+  }, [singleX, singleY, targetLon2, targetLat2, bufferRadiusM]);
+
+  const playgroundResponse = useMemo(() => {
+    const payloads = {
+      SPATIAL_LAYERS: { endpoint: '/openapi/ogc/collections', crs: toCrs, layerCount: 4, allowlisted: true },
+      TRANSFORM_CRS: { endpoint: '/openapi/v1/transform', from: fromCrs, to: toCrs, status: 'OK', allowlisted: true },
+      ANALYSIS_TYPES: { endpoint: '/api/v1/analysis/catalog', ops: ['BUFFER', 'DISTANCE', 'AREA_LENGTH', 'INTERSECT_CHECK', 'BBOX_CLIP', 'CENTROID'], maxConcurrent: 2 },
+      MVT_COMPARE: { endpoint: '/api/v1/tiles/compare-bandwidth', wmsBytes: 26776, mvtBytes: 935, bandwidthSavedPct: 96.5, tps50Vu: 11182.5 },
+    };
+    return JSON.stringify(payloads[playgroundOp], null, 2);
+  }, [playgroundOp, fromCrs, toCrs]);
 
   const poolCalc = useMemo(() => {
     const totalPool = svcInstances * poolPerInstance;
@@ -314,6 +357,54 @@ export function GeoToolWorkbench({ pickedLonLat }: { pickedLonLat?: [number, num
             />
           </label>
           <pre className="tool-pre">{redactedStack}</pre>
+        </article>
+
+        <article className="tool-card">
+          <h3>⑤ 브라우저 공간분석 (Buffer · 거리 · 교차) &amp; 화이트리스트 Playground</h3>
+          <div className="tool-row">
+            <label>
+              버퍼 반경 (m)
+              <input type="number" min={10} max={50000} value={bufferRadiusM} onChange={(e) => setBufferRadiusM(Number(e.target.value) || 100)} />
+            </label>
+            <label>
+              비교점 경도 (Lon2)
+              <input value={targetLon2} onChange={(e) => setTargetLon2(e.target.value)} />
+            </label>
+            <label>
+              비교점 위도 (Lat2)
+              <input value={targetLat2} onChange={(e) => setTargetLat2(e.target.value)} />
+            </label>
+          </div>
+          <div className={spatialAnalysisLocal.intersects ? 'tool-audit ok' : 'tool-audit warn'}>
+            <strong>
+              두 지점 거리 {spatialAnalysisLocal.distM}m · 버퍼 면적 {spatialAnalysisLocal.bufferAreaSqm} m² · 반경 교차:{' '}
+              {spatialAnalysisLocal.intersects ? '교차함 (INTERSECT)' : '이격됨'}
+            </strong>
+          </div>
+          <div className="tool-row between">
+            <span>생성된 버퍼 GeoJSON (12-각 근사)</span>
+            <button
+              type="button"
+              className="button button-quiet"
+              onClick={() => copyText('buffer', spatialAnalysisLocal.bufferGeoJson)}
+            >
+              {copiedKey === 'buffer' ? 'GeoJSON 복사됨 ✓' : '버퍼 GeoJSON 복사'}
+            </button>
+          </div>
+          <div className="code-tabs">
+            {(['MVT_COMPARE', 'ANALYSIS_TYPES', 'SPATIAL_LAYERS', 'TRANSFORM_CRS'] as const).map((k) => (
+              <button
+                key={k}
+                type="button"
+                className={playgroundOp === k ? 'code-tab active' : 'code-tab'}
+                onClick={() => setPlaygroundOp(k)}
+              >
+                {k}
+              </button>
+            ))}
+          </div>
+          <pre className="tool-pre">{playgroundResponse}</pre>
+          <p className="tool-footnote">임의 URL SSRF를 차단하는 고정 화이트리스트 Playground 응답 시뮬레이션</p>
         </article>
       </div>
     </section>
