@@ -103,6 +103,11 @@ export function App() {
       <main className="main-content" id="main-content">
         <header className="topbar">
           <span className="breadcrumb"><Layers3 size={15} />레이어<ChevronRight size={13} />설비 안전구역 <span className="small-badge">PostGIS 검증</span></span>
+          <div className="tool-cross-links" aria-label="공통 포털 이동">
+            <a href="https://duduri97.github.io/">포털 홈</a>
+            <a href="https://duduri97.github.io/realtime-3d-twin/?from=portfolio#preset=subsurface" target="_blank" rel="noreferrer">2D·3D 트윈 ↗</a>
+            <a href="https://github.com/duduri97" target="_blank" rel="noreferrer">GitHub ↗</a>
+          </div>
           {DEMO ? (
             <span className="environment-label"><ShieldCheck size={15} />인터랙티브 시뮬레이션 데모</span>
           ) : (

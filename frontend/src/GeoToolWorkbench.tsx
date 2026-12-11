@@ -8,6 +8,7 @@ import {
   transformPoint,
   type SupportedCrs,
 } from './crsTransform';
+import { profileDataset } from './dataQualityProfiler';
 
 const CRS_OPTIONS: { code: SupportedCrs; label: string }[] = [
   { code: 'EPSG:4326', label: 'EPSG:4326 (WGS84 경위도)' },
@@ -51,6 +52,17 @@ export function GeoToolWorkbench({ pickedLonLat }: { pickedLonLat?: [number, num
   const [targetLon2, setTargetLon2] = useState('126.9820');
   const [targetLat2, setTargetLat2] = useState('37.5690');
   const [playgroundOp, setPlaygroundOp] = useState<'SPATIAL_LAYERS' | 'TRANSFORM_CRS' | 'ANALYSIS_TYPES' | 'MVT_COMPARE'>('MVT_COMPARE');
+  const [profilerInput, setProfilerInput] = useState(
+    `id,name,lon,lat\nFAC-01,서울시청,126.9780,37.5665\nFAC-02,판교밸리,127.1112,37.4019\nFAC-02,,37.5665,126.9780\nFAC-04,=CMD|'calc'!A0,129.0756,35.1796`
+  );
+
+  const qualityReport = useMemo(() => {
+    try {
+      return { ok: true as const, report: profileDataset(profilerInput) };
+    } catch (err) {
+      return { ok: false as const, message: err instanceof Error ? err.message : '프로파일링 오류' };
+    }
+  }, [profilerInput]);
 
   const spatialAnalysisLocal = useMemo(() => {
     const lon1 = Number(singleX) || 126.978;
@@ -414,6 +426,43 @@ export function GeoToolWorkbench({ pickedLonLat }: { pickedLonLat?: [number, num
           </div>
           <pre className="tool-pre">{playgroundResponse}</pre>
           <p className="tool-footnote">임의 URL SSRF를 차단하는 고정 화이트리스트 Playground 응답 시뮬레이션</p>
+        </article>
+
+        <article className="tool-card">
+          <h3>⑥ CSV · GeoJSON 데이터 품질 자동 프로파일러 (100점 채점기)</h3>
+          <textarea
+            className="tool-textarea"
+            rows={5}
+            value={profilerInput}
+            onChange={(e) => setProfilerInput(e.target.value)}
+            aria-label="품질 프로파일링 CSV 또는 GeoJSON 입력"
+          />
+          {qualityReport.ok ? (
+            <>
+              <div className={qualityReport.report.score >= 80 ? 'tool-audit ok' : 'tool-audit warn'}>
+                <strong>
+                  품질 점수 {qualityReport.report.score}점 (등급 {qualityReport.report.grade}) · {qualityReport.report.format}{' '}
+                  {qualityReport.report.rowCount}행 · 결측 {qualityReport.report.overallNullPct}%
+                </strong>
+                <div>
+                  중복 ID {qualityReport.report.duplicateIdCount}건 · 한국 좌표 이탈 {qualityReport.report.outOfKoreaBoundsCount}건 ·
+                  수식 주입 {qualityReport.report.formulaInjectionCount}건
+                </div>
+              </div>
+              <div className="tool-row between">
+                <span>권고: {qualityReport.report.recommendations[0]}</span>
+                <button
+                  type="button"
+                  className="button button-quiet"
+                  onClick={() => copyText('dq', JSON.stringify(qualityReport.report, null, 2))}
+                >
+                  {copiedKey === 'dq' ? '리포트 복사됨 ✓' : 'JSON 리포트 복사'}
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="tool-audit warn">{qualityReport.message}</div>
+          )}
         </article>
       </div>
     </section>
