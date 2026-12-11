@@ -8,6 +8,7 @@ import { dateLabel, DEMO, samples, versionLabel } from './data';
 import type { ValidationIssue, VersionDetail, VersionSummary } from './data';
 import { useDashboard } from './useDashboard';
 import { trackPortfolioAction } from './portfolioAnalytics';
+import { GeoToolWorkbench } from './GeoToolWorkbench';
 const ZoneMap = lazy(() => import('./ZoneMap').then(({ ZoneMap }) => ({ default: ZoneMap })));
 
 const EMPTY_ISSUES: VersionDetail['issues'] = [];
@@ -80,6 +81,7 @@ export function App() {
           <a className="overview-link" href="#overview"><Activity size={17} />레이어 개요<ChevronRight size={14} className="navigation-arrow" /></a>
           <a href="#review"><ScanLine size={17} />검증 결과</a>
           <a href="#versions"><History size={17} />버전 및 배포 이력</a>
+          <a href="#crs-tools"><MapPin size={17} />좌표 변환 · API 도구</a>
         </nav>
         <div className="sidebar-tail">
           <div className="layer-context">
@@ -286,6 +288,7 @@ export function App() {
               ) : <p className="table-empty">{loading ? '이력을 불러오는 중입니다.' : '아직 배포 이력이 없습니다. 검증을 통과한 버전을 배포하면 여기에 기록됩니다.'}</p>}
             </div>
           </section>
+          <GeoToolWorkbench />
           <footer className="footer"><Clock3 size={14} />시각은 한국 표준시로 표시됩니다.</footer>
         </div>
       </main>

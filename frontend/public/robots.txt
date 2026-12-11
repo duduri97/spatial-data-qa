@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://duduri97.github.io/spatial-data-qa/sitemap.xml
