@@ -31,6 +31,32 @@ export function GeoToolWorkbench() {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [securitySampleName, setSecuritySampleName] = useState('upload.csv');
   const [securitySampleBody, setSecuritySampleBody] = useState('name,lon,lat\n=CMD|\'calc\'!A0,126.97,37.56');
+  const [svcInstances, setSvcInstances] = useState(4);
+  const [poolPerInstance, setPoolPerInstance] = useState(15);
+  const [peakRps, setPeakRps] = useState(250);
+  const [avgQueryMs, setAvgQueryMs] = useState(35);
+  const [pgMaxConns, setPgMaxConns] = useState(100);
+  const [rawStackTrace, setRawStackTrace] = useState(
+    'SQLTransientConnectionException: HikariPool-1 timeout user=ops@example.com ip=10.20.30.40 bearer eyJhbGciOi req=918273'
+  );
+
+  const poolCalc = useMemo(() => {
+    const totalPool = svcInstances * poolPerInstance;
+    const usableDb = Math.max(1, pgMaxConns - 10);
+    const demand = peakRps * (avgQueryMs / 1000);
+    const overDb = totalPool > usableDb;
+    const poolStarved = demand >= totalPool * 0.85;
+    const recommendedPerInst = Math.max(5, Math.ceil((demand * 1.4) / Math.max(1, svcInstances)));
+    return { totalPool, usableDb, demand: demand.toFixed(1), overDb, poolStarved, recommendedPerInst };
+  }, [svcInstances, poolPerInstance, peakRps, avgQueryMs, pgMaxConns]);
+
+  const redactedStack = useMemo(() => {
+    return rawStackTrace
+      .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[EMAIL_REDACTED]')
+      .replace(/(bearer\s+|apikey=|token=|password=)[^\s,&"']+/gi, '$1[SECRET_REDACTED]')
+      .replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, '[IP_REDACTED]')
+      .replace(/\b\d{4,}\b/g, '<ID>');
+  }, [rawStackTrace]);
 
   const singleResult = useMemo(() => {
     try {
@@ -231,6 +257,56 @@ export function GeoToolWorkbench() {
               </ul>
             )}
           </div>
+        </article>
+
+        <article className="tool-card">
+          <h3>④ HikariCP × PgBouncer 풀 용량 계산기 &amp; PII 오류 핑거프린터</h3>
+          <div className="tool-row">
+            <label>
+              인스턴스 수
+              <input type="number" min={1} max={50} value={svcInstances} onChange={(e) => setSvcInstances(Number(e.target.value) || 1)} />
+            </label>
+            <label>
+              풀/인스턴스
+              <input type="number" min={1} max={100} value={poolPerInstance} onChange={(e) => setPoolPerInstance(Number(e.target.value) || 1)} />
+            </label>
+            <label>
+              DB max_conn
+              <input type="number" min={20} max={1000} value={pgMaxConns} onChange={(e) => setPgMaxConns(Number(e.target.value) || 20)} />
+            </label>
+          </div>
+          <div className="tool-row">
+            <label>
+              피크 RPS
+              <input type="number" min={1} max={10000} value={peakRps} onChange={(e) => setPeakRps(Number(e.target.value) || 1)} />
+            </label>
+            <label>
+              평균 쿼리(ms)
+              <input type="number" min={1} max={2000} value={avgQueryMs} onChange={(e) => setAvgQueryMs(Number(e.target.value) || 1)} />
+            </label>
+          </div>
+          <div className={poolCalc.overDb || poolCalc.poolStarved ? 'tool-audit warn' : 'tool-audit ok'}>
+            <strong>
+              총 풀 {poolCalc.totalPool} / 가용 DB {poolCalc.usableDb} · 동시 수요 {poolCalc.demand} conns
+            </strong>
+            <div>
+              {poolCalc.overDb
+                ? '⚠ DB max_connections 초과 → PgBouncer transaction pooling 도입 또는 인스턴스당 풀 축소 필요'
+                : poolCalc.poolStarved
+                  ? `⚠ 풀 포화 임박(>=85%) → 인스턴스당 권장 풀 ${poolCalc.recommendedPerInst}`
+                  : `✓ 여유 확보 (인스턴스당 권장 풀 ${poolCalc.recommendedPerInst})`}
+            </div>
+          </div>
+          <label>
+            오류 스택트레이스 PII 자동 마스킹
+            <textarea
+              className="tool-textarea"
+              rows={2}
+              value={rawStackTrace}
+              onChange={(e) => setRawStackTrace(e.target.value)}
+            />
+          </label>
+          <pre className="tool-pre">{redactedStack}</pre>
         </article>
       </div>
     </section>
