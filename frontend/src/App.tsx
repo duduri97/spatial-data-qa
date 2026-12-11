@@ -1,4 +1,4 @@
-import { lazy, Suspense, useRef } from 'react';
+import { lazy, Suspense, useRef, useState } from 'react';
 import {
   Activity, ArrowDownToLine, ArrowRight, Check, ChevronRight, CircleAlert, Clock3,
   Database, FileCheck2, FileWarning, History, Layers3, LoaderCircle, MapPin, RefreshCw,
@@ -9,6 +9,7 @@ import type { ValidationIssue, VersionDetail, VersionSummary } from './data';
 import { useDashboard } from './useDashboard';
 import { trackPortfolioAction } from './portfolioAnalytics';
 import { GeoToolWorkbench } from './GeoToolWorkbench';
+import { transformPoint, type SupportedCrs } from './crsTransform';
 const ZoneMap = lazy(() => import('./ZoneMap').then(({ ZoneMap }) => ({ default: ZoneMap })));
 
 const EMPTY_ISSUES: VersionDetail['issues'] = [];
@@ -54,6 +55,14 @@ export function App() {
   const confirmation = useRef<HTMLDialogElement>(null);
   const mapHeading = useRef<HTMLHeadingElement>(null);
   const rollback = state.action === 'ROLLBACK';
+  const [pickedLonLat, setPickedLonLat] = useState<[number, number]>([126.978, 37.5665]);
+  const [copiedCrs, setCopiedCrs] = useState<string | null>(null);
+
+  const pickedAllCrs = (['EPSG:4326', 'EPSG:5179', 'EPSG:5186', 'EPSG:3857'] as SupportedCrs[]).map((code) => {
+    const [x, y] = transformPoint(pickedLonLat[0], pickedLonLat[1], 'EPSG:4326', code);
+    const p = code === 'EPSG:4326' ? 6 : 2;
+    return { code, formatted: `${x.toFixed(p)}, ${y.toFixed(p)}` };
+  });
 
   function selectIssue(index: number) {
     state.setSelectedIssueIndex(index);
@@ -173,7 +182,25 @@ export function App() {
             <div className="panel map-panel">
               <div className="panel-heading"><h2 ref={mapHeading} tabIndex={-1}><MapPin size={18} />레이어 지도</h2><span className="small-badge">설비 안전구역</span></div>
               <Suspense fallback={<div className="map-stage map-loading" role="status">지도를 불러오는 중입니다.</div>}><ZoneMap active={active?.geojson ?? null} review={state.isActiveReview ? null : review?.geojson ?? null}
-                issues={issues} selectedIssue={selectedIssueIndex == null ? null : issues[selectedIssueIndex] ?? null} /></Suspense>
+                issues={issues} selectedIssue={selectedIssueIndex == null ? null : issues[selectedIssueIndex] ?? null}
+                onPickLonLat={(lon, lat) => setPickedLonLat([lon, lat])} /></Suspense>
+              <div className="crs-pick-bar" aria-label="지도 클릭 4종 좌표계 즉시 복사">
+                <span className="crs-pick-hint">지도 클릭 좌표 (1클릭 복사):</span>
+                {pickedAllCrs.map((item) => (
+                  <button
+                    key={item.code}
+                    type="button"
+                    className="crs-pick-chip"
+                    onClick={() => {
+                      void navigator.clipboard?.writeText(item.formatted);
+                      setCopiedCrs(item.code);
+                      window.setTimeout(() => setCopiedCrs(null), 1200);
+                    }}
+                  >
+                    <strong>{item.code}</strong> {item.formatted} {copiedCrs === item.code ? '✓' : ''}
+                  </button>
+                ))}
+              </div>
             </div>
             <div className="panel review-panel" id="review">
               <div className="panel-heading"><h2><ScanLine size={18} />검증 결과</h2>{review && <VersionStatus status={review.status} />}</div>
@@ -288,7 +315,7 @@ export function App() {
               ) : <p className="table-empty">{loading ? '이력을 불러오는 중입니다.' : '아직 배포 이력이 없습니다. 검증을 통과한 버전을 배포하면 여기에 기록됩니다.'}</p>}
             </div>
           </section>
-          <GeoToolWorkbench />
+          <GeoToolWorkbench pickedLonLat={pickedLonLat} />
           <footer className="footer"><Clock3 size={14} />시각은 한국 표준시로 표시됩니다.</footer>
         </div>
       </main>

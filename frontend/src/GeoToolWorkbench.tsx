@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   auditClientFileSafety,
   batchTransformCsv,
@@ -20,11 +20,18 @@ const SAMPLE_CSV = `서울시청,126.9780,37.5665
 판교테크노밸리,127.1112,37.4019
 =HYPERLINK("http://evil.invalid"),127.0276,37.4979`;
 
-export function GeoToolWorkbench() {
+export function GeoToolWorkbench({ pickedLonLat }: { pickedLonLat?: [number, number] }) {
   const [fromCrs, setFromCrs] = useState<SupportedCrs>('EPSG:4326');
   const [toCrs, setToCrs] = useState<SupportedCrs>('EPSG:5186');
   const [singleX, setSingleX] = useState('126.9780');
   const [singleY, setSingleY] = useState('37.5665');
+
+  useEffect(() => {
+    if (!pickedLonLat) return;
+    setFromCrs('EPSG:4326');
+    setSingleX(pickedLonLat[0].toFixed(6));
+    setSingleY(pickedLonLat[1].toFixed(6));
+  }, [pickedLonLat]);
   const [csvInput, setCsvInput] = useState(SAMPLE_CSV);
   const [wktInput, setWktInput] = useState('POINT(126.9780 37.5665)');
   const [codeTab, setCodeTab] = useState<'curl' | 'js' | 'python' | 'wfsXml'>('curl');

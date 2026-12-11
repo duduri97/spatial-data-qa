@@ -132,6 +132,7 @@ interface Props {
   review: FeatureCollection | null;
   issues: ValidationIssue[];
   selectedIssue: ValidationIssue | null;
+  onPickLonLat?: (lon: number, lat: number) => void;
 }
 
 function fit(view: View, collections: VectorSource<Feature<Geometry>>[]) {
@@ -145,9 +146,11 @@ function fit(view: View, collections: VectorSource<Feature<Geometry>>[]) {
   view.fit(isEmpty(extent) ? viewExtent : extent, { padding: [52, 48, 52, 48], maxZoom: 17 });
 }
 
-export function ZoneMap({ active, review, issues, selectedIssue }: Props) {
+export function ZoneMap({ active, review, issues, selectedIssue, onPickLonLat }: Props) {
   const target = useRef<HTMLDivElement>(null);
   const mapRef = useRef<OLMap | null>(null);
+  const onPickRef = useRef(onPickLonLat);
+  onPickRef.current = onPickLonLat;
   const [sources] = useState(() => ({
     active: new VectorSource<Feature<Geometry>>(),
     review: new VectorSource<Feature<Geometry>>(),
@@ -177,11 +180,19 @@ export function ZoneMap({ active, review, issues, selectedIssue }: Props) {
       const [lon, lat] = toLonLat(event.coordinate);
       setCoordinates(`${lon.toFixed(5)}, ${lat.toFixed(5)}`);
     });
+    const clickListener = map.on('singleclick', (event) => {
+      const [lon, lat] = toLonLat(event.coordinate);
+      setCoordinates(`${lon.toFixed(5)}, ${lat.toFixed(5)}`);
+      sources.focus.clear();
+      sources.focus.addFeature(new Feature(new Point(event.coordinate)));
+      onPickRef.current?.(lon, lat);
+    });
     const resizeObserver = new ResizeObserver(() => map.updateSize());
     resizeObserver.observe(container);
     return () => {
       resizeObserver.disconnect();
       unByKey(pointerListener);
+      unByKey(clickListener);
       map.setTarget(undefined);
       map.dispose();
       mapRef.current = null;
