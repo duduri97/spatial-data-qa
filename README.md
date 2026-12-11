@@ -3,9 +3,11 @@
 [![Verify MVP & PostGIS](https://github.com/duduri97/spatial-data-qa/actions/workflows/ci.yml/badge.svg)](https://github.com/duduri97/spatial-data-qa/actions/workflows/ci.yml)
 [![Deploy Demo](https://github.com/duduri97/spatial-data-qa/actions/workflows/pages.yml/badge.svg)](https://github.com/duduri97/spatial-data-qa/actions/workflows/pages.yml)
 
-**라이브 데모**: [https://duduri97.github.io/spatial-data-qa/](https://duduri97.github.io/spatial-data-qa/?from=github)
+**라이브 데모 & 무료 브라우저 도구**: [https://duduri97.github.io/spatial-data-qa/](https://duduri97.github.io/spatial-data-qa/?from=github) · [좌표 변환기 & HikariCP 풀 계산기 바로가기](https://duduri97.github.io/spatial-data-qa/?from=github#crs-tools)
 
-PostGIS 기반 **공간데이터 위상 검수(`ST_IsValidDetail` · `ST_Overlaps`), 위상 자동 보정(`ST_MakeValid`) 및 한국 중부원점(`EPSG:5186`) 정밀 면적 검증, 낙관적 리비전(`409 Conflict`) 배포·롤백, 그리고 비원자적 게이트웨이 동기화 보상 아웃박스(`Outbox`)** 대시보드입니다. 모든 피처는 클린룸 합성 데이터입니다.
+PostGIS 기반 **공간데이터 위상 검수(`ST_IsValidDetail` · `ST_Overlaps`), 위상 자동 보정(`ST_MakeValid`) 및 한국 중부원점(`EPSG:5186`) 정밀 면적 검증, 낙관적 리비전(`409 Conflict`) 배포·롤백, 비원자적 게이트웨이 보상 아웃박스(`Outbox`)** 대시보드와 **100% 브라우저 로컬 한국 좌표계(`4326↔5179↔5186↔3857`) 일괄 변환기 · WKT/WFS-T 코드 생성기 · HikariCP×PgBouncer 풀 계산기**를 함께 제공합니다.
+
+> **English TL;DR**: PostGIS spatial QA & versioned publishing console (`ST_IsValidDetail`, 1-click `ST_MakeValid`, `O(1)` streaming DoS guard, `409` optimistic locking, Outbox sync) plus zero-upload client-side **Korean CRS batch converter (`EPSG:4326/5179/5186/3857`)**, WKT/WFS-T code generator, CSV Formula defense, and **HikariCP x PgBouncer pool sizing calculator**.
 
 ![공간데이터 QA 대시보드 프리뷰](docs/preview-v160-qa.png)
 
