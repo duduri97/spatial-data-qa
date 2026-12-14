@@ -55,6 +55,11 @@ test('records portal and standalone tool visits from Google and Naver search eng
     blobs: ['tools', 'share_link_copied', 'google', 'test', 'wkt', 'none'],
     doubles: [1, 0],
   }]);
+
+  for (const src of ['remember', 'wanted', 'linkedin', 'jumpit', 'jobkorea', 'saramin', 'jobplanet', 'rallit']) {
+    const r3 = await run({ ...base, site: 'portal', event: 'page_open', source: src });
+    assert.equal(r3.response.status, 204);
+  }
 });
 
 test('converter events are scoped to CRS and refuse raw inputs', async () => {

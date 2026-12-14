@@ -5,6 +5,7 @@ type EventName = Action | 'page_open' | 'active_15s' | 'active_30s' | 'first_act
 const SOURCES = new Set([
   'github', 'notion', 'blog', 'portfolio', 'geeknews',
   'google', 'naver', 'reddit', 'devto', 'okky',
+  'remember', 'wanted', 'linkedin', 'jumpit', 'jobkorea', 'saramin', 'jobplanet', 'rallit',
 ]);
 const PRESETS = new Set(['subsurface', 'parallel', 'filter', 'monitor', 'replay', 'reconcile', 'auth']);
 const ACTIVITY_WINDOW = 30_000;
@@ -29,6 +30,14 @@ function inboundSource(url: URL, referrer: string): string {
     if (host === 'reddit.com' || host.endsWith('.reddit.com')) return 'reddit';
     if (host === 'dev.to') return 'devto';
     if (host === 'okky.kr' || host.endsWith('.okky.kr')) return 'okky';
+    if (host.includes('rememberapp.co.kr')) return 'remember';
+    if (host.includes('wanted.co.kr')) return 'wanted';
+    if (host.includes('linkedin.com') || host === 'lnkd.in') return 'linkedin';
+    if (host.includes('jumpit.')) return 'jumpit';
+    if (host.includes('jobkorea.co.kr')) return 'jobkorea';
+    if (host.includes('saramin.co.kr')) return 'saramin';
+    if (host.includes('jobplanet.co.kr')) return 'jobplanet';
+    if (host.includes('rallit.com')) return 'rallit';
   } catch {
     return 'other';
   }

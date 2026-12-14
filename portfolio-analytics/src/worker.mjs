@@ -10,7 +10,9 @@ const SITE_EVENTS = new Map([
 ]);
 const SOURCES = new Set([
   'direct', 'github', 'notion', 'blog', 'portfolio', 'geeknews',
-  'google', 'naver', 'reddit', 'devto', 'okky', 'other',
+  'google', 'naver', 'reddit', 'devto', 'okky',
+  'remember', 'wanted', 'linkedin', 'jumpit', 'jobkorea', 'saramin', 'jobplanet', 'rallit',
+  'other',
 ]);
 const PRESETS = new Set(['subsurface', 'parallel', 'filter', 'monitor', 'replay', 'reconcile', 'auth']);
 const TOOL_ENTRIES = new Set(['default', 'crs', 'wkt', 'explain', 'hikaricp', 'geojson-qa', 'crypto']);
