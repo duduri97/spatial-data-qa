@@ -39,6 +39,24 @@ test('records GeekNews visits and coordinate copies in the test dataset slice', 
   }
 });
 
+test('records portal and standalone tool visits from Google and Naver search engines', async () => {
+  const r1 = await run({ ...base, site: 'portal', event: 'portal_search', source: 'naver' });
+  assert.equal(r1.response.status, 204);
+  assert.deepEqual(r1.writes, [{
+    indexes: ['portal:test'],
+    blobs: ['portal', 'portal_search', 'naver', 'test', 'default', 'none'],
+    doubles: [1, 0],
+  }]);
+
+  const r2 = await run({ ...base, site: 'tools', event: 'share_link_copied', source: 'google', entry: 'wkt' });
+  assert.equal(r2.response.status, 204);
+  assert.deepEqual(r2.writes, [{
+    indexes: ['tools:test'],
+    blobs: ['tools', 'share_link_copied', 'google', 'test', 'wkt', 'none'],
+    doubles: [1, 0],
+  }]);
+});
+
 test('rejects unknown data, oversized payloads and other apps; honors privacy headers', async () => {
   for (const [body, headers, expected] of [
     [{ ...base, coordinates: [0, 1] }, {}, 400],

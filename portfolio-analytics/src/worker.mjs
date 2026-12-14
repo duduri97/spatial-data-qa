@@ -2,11 +2,17 @@ const ORIGIN = 'https://duduri97.github.io';
 const MAX_BYTES = 512;
 const COMMON_EVENTS = new Set(['page_open', 'active_15s', 'active_30s', 'first_action']);
 const SITE_EVENTS = new Map([
-  ['qa', new Set(['qa_issue_selected', 'qa_repair_succeeded', 'qa_crs_result_copied'])],
-  ['twin', new Set(['twin_preset_selected', 'twin_equipment_selected', 'twin_replay_started'])],
+  ['qa', new Set(['qa_issue_selected', 'qa_repair_succeeded', 'qa_crs_result_copied', 'qa_profiler_used'])],
+  ['twin', new Set(['twin_preset_selected', 'twin_equipment_selected', 'twin_replay_started', 'twin_valve_simulated', 'twin_mission_completed'])],
+  ['portal', new Set(['portal_search', 'portal_preview_opened', 'qa_crs_result_copied'])],
+  ['tools', new Set(['tool_used', 'share_link_copied', 'qa_crs_result_copied'])],
 ]);
-const SOURCES = new Set(['direct', 'github', 'notion', 'blog', 'portfolio', 'geeknews', 'other']);
+const SOURCES = new Set([
+  'direct', 'github', 'notion', 'blog', 'portfolio', 'geeknews',
+  'google', 'naver', 'reddit', 'devto', 'okky', 'other',
+]);
 const PRESETS = new Set(['subsurface', 'parallel', 'filter', 'monitor', 'replay', 'reconcile', 'auth']);
+const TOOL_ENTRIES = new Set(['default', 'crs', 'wkt', 'explain', 'hikaricp', 'geojson-qa', 'crypto']);
 const ENVIRONMENTS = new Set(['production', 'test']);
 const HEADERS = {
   'Access-Control-Allow-Origin': ORIGIN,
@@ -20,9 +26,13 @@ function validEvent(data) {
   if (data === null || typeof data !== 'object' || Object.keys(data).length !== 6) return false;
   const { site, event, source, environment, entry, scenario } = data;
   const events = SITE_EVENTS.get(site);
+  const validEntry =
+    entry === 'default' ||
+    (site === 'twin' && PRESETS.has(entry)) ||
+    (site === 'tools' && TOOL_ENTRIES.has(entry));
   return events && (COMMON_EVENTS.has(event) || events.has(event)) &&
     SOURCES.has(source) && ENVIRONMENTS.has(environment) &&
-    (entry === 'default' || (site === 'twin' && PRESETS.has(entry))) &&
+    validEntry &&
     (event === 'twin_preset_selected' ? PRESETS.has(scenario) : scenario === 'none');
 }
 

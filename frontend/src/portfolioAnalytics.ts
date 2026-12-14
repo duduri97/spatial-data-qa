@@ -1,8 +1,11 @@
 type Site = 'qa' | 'twin';
-type Action = 'qa_issue_selected' | 'qa_repair_succeeded' | 'twin_preset_selected' | 'twin_equipment_selected' | 'twin_replay_started';
+type Action = 'qa_issue_selected' | 'qa_repair_succeeded' | 'qa_profiler_used' | 'twin_preset_selected' | 'twin_equipment_selected' | 'twin_replay_started' | 'twin_valve_simulated' | 'twin_mission_completed';
 type EventName = Action | 'page_open' | 'active_15s' | 'active_30s' | 'first_action' | 'qa_crs_result_copied';
 
-const SOURCES = new Set(['github', 'notion', 'blog', 'portfolio', 'geeknews']);
+const SOURCES = new Set([
+  'github', 'notion', 'blog', 'portfolio', 'geeknews',
+  'google', 'naver', 'reddit', 'devto', 'okky',
+]);
 const PRESETS = new Set(['subsurface', 'parallel', 'filter', 'monitor', 'replay', 'reconcile', 'auth']);
 const ACTIVITY_WINDOW = 30_000;
 const INTERVAL = 15_000;
@@ -21,6 +24,11 @@ function inboundSource(url: URL, referrer: string): string {
     if (host === 'dudurian.tistory.com') return 'blog';
     if (host === 'news.hada.io') return 'geeknews';
     if (host === 'duduri97.github.io') return 'portfolio';
+    if (host === 'google.com' || host.endsWith('.google.com') || host.endsWith('.google.co.kr')) return 'google';
+    if (host === 'naver.com' || host.endsWith('.naver.com')) return 'naver';
+    if (host === 'reddit.com' || host.endsWith('.reddit.com')) return 'reddit';
+    if (host === 'dev.to') return 'devto';
+    if (host === 'okky.kr' || host.endsWith('.okky.kr')) return 'okky';
   } catch {
     return 'other';
   }

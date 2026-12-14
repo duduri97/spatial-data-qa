@@ -7,7 +7,7 @@ import {
 import { dateLabel, DEMO, samples, versionLabel } from './data';
 import type { ValidationIssue, VersionDetail, VersionSummary } from './data';
 import { useDashboard } from './useDashboard';
-import { trackPortfolioAction } from './portfolioAnalytics';
+import { trackCoordinateResultCopy, trackPortfolioAction } from './portfolioAnalytics';
 import { GeoToolWorkbench } from './GeoToolWorkbench';
 import { transformPoint, type SupportedCrs } from './crsTransform';
 const ZoneMap = lazy(() => import('./ZoneMap').then(({ ZoneMap }) => ({ default: ZoneMap })));
@@ -183,6 +183,55 @@ export function App() {
             {notice && <div className={`notice ${notice.tone}`}>{notice.tone === 'success' ? <Check size={16} /> : <CircleAlert size={16} />}{notice.text}</div>}
           </div>
 
+          <section
+            aria-label="3초 원클릭 체험"
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              gap: 8,
+              padding: '10px 14px',
+              marginBottom: 14,
+              borderRadius: 12,
+              background: 'rgba(14, 165, 233, 0.1)',
+              border: '1px solid rgba(56, 189, 248, 0.35)',
+              fontSize: 13,
+            }}
+          >
+            <strong style={{ color: '#0369a1' }}>⚡ 3초 바로 체험:</strong>
+            {issues.length > 0 && (
+              <button
+                type="button"
+                className="button primary"
+                style={{ padding: '6px 12px', fontSize: 12.5 }}
+                onClick={() => {
+                  selectIssue(0);
+                  document.getElementById('review')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }}
+              >
+                ① 자기교차 오류 선택 · ST_MakeValid 보정
+              </button>
+            )}
+            <button
+              type="button"
+              className="button secondary"
+              style={{ padding: '6px 12px', fontSize: 12.5 }}
+              onClick={() => {
+                trackPortfolioAction('qa_profiler_used');
+                document.getElementById('crs-tools')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }}
+            >
+              ② 한국 4종 좌표 변환 · 100점 품질 프로파일러
+            </button>
+            <a
+              href="https://duduri97.github.io/tools/wkt-geojson/"
+              className="button button-quiet"
+              style={{ padding: '6px 12px', fontSize: 12.5, textDecoration: 'none' }}
+            >
+              ③ WKT↔GeoJSON 지도 에디터 ↗
+            </a>
+          </section>
+
           <section className="workspace" aria-label="지도와 검증 결과">
             <div className="panel map-panel">
               <div className="panel-heading"><h2 ref={mapHeading} tabIndex={-1}><MapPin size={18} />레이어 지도</h2><span className="small-badge">설비 안전구역</span></div>
@@ -198,6 +247,7 @@ export function App() {
                     className="crs-pick-chip"
                     onClick={() => {
                       void navigator.clipboard?.writeText(item.formatted);
+                      trackCoordinateResultCopy();
                       setCopiedCrs(item.code);
                       window.setTimeout(() => setCopiedCrs(null), 1200);
                     }}
