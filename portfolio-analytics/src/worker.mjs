@@ -1,6 +1,7 @@
 const ORIGIN = 'https://duduri97.github.io';
 const MAX_BYTES = 512;
 const COMMON_EVENTS = new Set(['page_open', 'active_15s', 'active_30s', 'first_action']);
+const CRS_EVENTS = new Set(['crs_result_copied', 'crs_csv_download', 'crs_completed']);
 const SITE_EVENTS = new Map([
   ['qa', new Set(['qa_issue_selected', 'qa_repair_succeeded', 'qa_crs_result_copied', 'qa_profiler_used'])],
   ['twin', new Set(['twin_preset_selected', 'twin_equipment_selected', 'twin_replay_started', 'twin_valve_simulated', 'twin_mission_completed'])],
@@ -30,7 +31,8 @@ function validEvent(data) {
     entry === 'default' ||
     (site === 'twin' && PRESETS.has(entry)) ||
     (site === 'tools' && TOOL_ENTRIES.has(entry));
-  return events && (COMMON_EVENTS.has(event) || events.has(event)) &&
+  const isConverterEvent = site === 'tools' && entry === 'crs' && CRS_EVENTS.has(event);
+  return events && (COMMON_EVENTS.has(event) || events.has(event) || isConverterEvent) &&
     SOURCES.has(source) && ENVIRONMENTS.has(environment) &&
     validEntry &&
     (event === 'twin_preset_selected' ? PRESETS.has(scenario) : scenario === 'none');

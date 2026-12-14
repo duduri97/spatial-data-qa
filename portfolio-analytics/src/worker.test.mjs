@@ -57,6 +57,20 @@ test('records portal and standalone tool visits from Google and Naver search eng
   }]);
 });
 
+test('converter events are scoped to CRS and refuse raw inputs', async () => {
+  for (const event of ['crs_result_copied', 'crs_csv_download', 'crs_completed']) {
+    const data = { ...base, site: 'tools', entry: 'crs', event };
+    const { response, writes } = await run(data);
+    assert.equal(response.status, 204);
+    assert.deepEqual(writes[0].blobs, ['tools', event, 'direct', 'test', 'crs', 'none']);
+    for (const extra of [{entry:'default'}, {entry:'wkt'}, {site:'qa'}, {x: 127}, {csv:'sample'}]) {
+      const rejected = await run({ ...data, ...extra });
+      assert.equal(rejected.response.status, 400);
+      assert.equal(rejected.writes.length, 0);
+    }
+  }
+});
+
 test('rejects unknown data, oversized payloads and other apps; honors privacy headers', async () => {
   for (const [body, headers, expected] of [
     [{ ...base, coordinates: [0, 1] }, {}, 400],
