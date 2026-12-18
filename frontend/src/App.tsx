@@ -104,8 +104,8 @@ export function App() {
         <header className="topbar">
           <span className="breadcrumb"><Layers3 size={15} />레이어<ChevronRight size={13} />설비 안전구역 <span className="small-badge">PostGIS 검증</span></span>
           <div className="tool-cross-links" aria-label="공통 포털 이동">
-            <a href="https://duduri97.github.io/">포털 홈</a>
-            <a href="https://duduri97.github.io/realtime-3d-twin/?from=portfolio#preset=subsurface" target="_blank" rel="noreferrer">2D·3D 트윈 ↗</a>
+            <a href="https://duduri97.github.io/#projects">← duduri97</a>
+            <a href="https://duduri97.github.io/realtime-3d-twin/?from=portfolio#preset=subsurface" target="_blank" rel="noreferrer">3D 트윈 ↗</a>
             <a href="https://github.com/duduri97" target="_blank" rel="noreferrer">GitHub ↗</a>
           </div>
           {DEMO ? (
@@ -146,7 +146,7 @@ export function App() {
                       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
                     }}
                   >
-                    NDJSON 스트림 내보내기
+                    데이터 내려받기
                   </button>
                 )}
                 {!DEMO && <>
@@ -184,7 +184,7 @@ export function App() {
           </div>
 
           <section
-            aria-label="3초 원클릭 체험"
+            aria-label="바로 해 보기"
             style={{
               display: 'flex',
               flexWrap: 'wrap',
@@ -198,7 +198,7 @@ export function App() {
               fontSize: 13,
             }}
           >
-            <strong style={{ color: '#0369a1' }}>⚡ 3초 바로 체험:</strong>
+            <strong style={{ color: '#0369a1' }}>바로 해 보기</strong>
             {issues.length > 0 && (
               <button
                 type="button"
@@ -209,7 +209,7 @@ export function App() {
                   document.getElementById('review')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 }}
               >
-                ① 자기교차 오류 선택 · ST_MakeValid 보정
+                ① 꼬인 도형 고치기
               </button>
             )}
             <button
@@ -221,14 +221,14 @@ export function App() {
                 document.getElementById('crs-tools')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
               }}
             >
-              ② 한국 4종 좌표 변환 · 100점 품질 프로파일러
+              ② 좌표 변환 · 품질 점수
             </button>
             <a
               href="https://duduri97.github.io/tools/wkt-geojson/"
               className="button button-quiet"
               style={{ padding: '6px 12px', fontSize: 12.5, textDecoration: 'none' }}
             >
-              ③ WKT↔GeoJSON 지도 에디터 ↗
+              ③ 지도에 그려 보기 ↗
             </a>
           </section>
 
@@ -239,7 +239,7 @@ export function App() {
                 issues={issues} selectedIssue={selectedIssueIndex == null ? null : issues[selectedIssueIndex] ?? null}
                 onPickLonLat={(lon, lat) => setPickedLonLat([lon, lat])} /></Suspense>
               <div className="crs-pick-bar" aria-label="지도 클릭 4종 좌표계 즉시 복사">
-                <span className="crs-pick-hint">지도 클릭 좌표 (1클릭 복사):</span>
+                <span className="crs-pick-hint">지도를 누른 위치 (눌러서 복사):</span>
                 {pickedAllCrs.map((item) => (
                   <button
                     key={item.code}
@@ -276,13 +276,13 @@ export function App() {
                   )}
                   {repairPreview && (
                     <div className="repair-card" aria-label="PostGIS ST_MakeValid 및 EPSG:5186 면적 검증">
-                      <strong>ST_MakeValid 보정 · EPSG:5186 정밀 면적</strong>
+                      <strong>자동으로 고치기 · 실제 면적</strong>
                       <span>
                         중부원점(5186) {repairPreview.totalArea5186Sqm.toLocaleString('ko-KR')} m² vs Web Mercator(3857){' '}
                         {repairPreview.totalArea3857Sqm.toLocaleString('ko-KR')} m² (+{repairPreview.webMercatorDistortionPercent}% 왜곡 보정)
                       </span>
                       <small>
-                        자동 보정 가능 자기교차 도형: {repairPreview.repairedCount}건
+                        고칠 수 있는 꼬인 도형: {repairPreview.repairedCount}건
                         {latestSync ? ` · 게이트웨이 아웃박스: ${latestSync.status}` : ''}
                       </small>
                       {repairPreview.repairedCount > 0 && (
@@ -293,7 +293,7 @@ export function App() {
                           onClick={() => { void state.promoteRepaired(); }}
                         >
                           {busy === 'repair' ? <LoaderCircle size={14} className="spin" /> : <FileCheck2 size={14} />}
-                          {DEMO ? 'ST_MakeValid 자동 보정 시뮬레이션 (v2 전환)' : 'ST_MakeValid 보정본 후보 버전 승격'}
+                          {DEMO ? '꼬인 도형 고치기 (v2 만들기)' : '고친 버전 만들기'}
                         </button>
                       )}
                     </div>

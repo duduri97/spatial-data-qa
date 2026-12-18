@@ -181,7 +181,7 @@ export function GeoToolWorkbench({ pickedLonLat }: { pickedLonLat?: [number, num
     <section id="crs-tools" className="tool-workbench" aria-labelledby="crs-tools-title">
       <div className="titlebar">
         <div>
-          <h2 id="crs-tools-title">한국 좌표계 변환기 · OpenAPI 플레이그라운드 (100% 브라우저 로컬 처리)</h2>
+          <h2 id="crs-tools-title">작은 도구 모음</h2>
           <p className="muted-copy">
             입력한 좌표·CSV·WKT는 서버로 전송되지 않고 브라우저에서 즉시 계산됩니다. (`EPSG:4326 ↔ 5179 ↔ 5186 ↔ 3857`)
           </p>
@@ -198,7 +198,7 @@ export function GeoToolWorkbench({ pickedLonLat }: { pickedLonLat?: [number, num
 
       <div className="tool-grid">
         <article className="tool-card">
-          <h3>① 단건 좌표 변환 &amp; 코드 생성</h3>
+          <h3>좌표 한 쌍 바꾸기</h3>
           <div className="tool-row">
             <label>
               원본 CRS
@@ -270,7 +270,7 @@ export function GeoToolWorkbench({ pickedLonLat }: { pickedLonLat?: [number, num
         </article>
 
         <article className="tool-card">
-          <h3>② CSV 일괄 변환 (CSV Formula Injection 자동 중화)</h3>
+          <h3>CSV 여러 줄 바꾸기</h3>
           <textarea
             className="tool-textarea"
             rows={5}
@@ -297,7 +297,7 @@ export function GeoToolWorkbench({ pickedLonLat }: { pickedLonLat?: [number, num
         </article>
 
         <article className="tool-card">
-          <h3>③ WKT → GeoJSON 즉시 변환 &amp; 업로드 보안 사전 진단</h3>
+          <h3>WKT → GeoJSON 바꾸기</h3>
           <label>
             WKT 입력 (POINT / POLYGON)
             <input value={wktInput} onChange={(e) => setWktInput(e.target.value)} />
@@ -331,7 +331,7 @@ export function GeoToolWorkbench({ pickedLonLat }: { pickedLonLat?: [number, num
         </article>
 
         <article className="tool-card">
-          <h3>④ HikariCP × PgBouncer 풀 용량 계산기 &amp; PII 오류 핑거프린터</h3>
+          <h3>커넥션 풀 계산</h3>
           <div className="tool-row">
             <label>
               인스턴스 수
@@ -381,7 +381,7 @@ export function GeoToolWorkbench({ pickedLonLat }: { pickedLonLat?: [number, num
         </article>
 
         <article className="tool-card">
-          <h3>⑤ 브라우저 공간분석 (Buffer · 거리 · 교차) &amp; 화이트리스트 Playground</h3>
+          <h3>공간분석 해 보기 (버퍼 · 거리 · 교차)</h3>
           <div className="tool-row">
             <label>
               버퍼 반경 (m)
@@ -429,7 +429,7 @@ export function GeoToolWorkbench({ pickedLonLat }: { pickedLonLat?: [number, num
         </article>
 
         <article className="tool-card">
-          <h3>⑥ CSV · GeoJSON 데이터 품질 자동 프로파일러 (100점 채점기)</h3>
+          <h3>데이터 품질 점수 (100점)</h3>
           <textarea
             className="tool-textarea"
             rows={5}

@@ -213,7 +213,7 @@ export function useDashboard() {
       trackPortfolioAction('qa_repair_succeeded');
       setNotice({
         tone: 'success',
-        text: 'ST_MakeValid 위상 자동 보정 시뮬레이션이 적용되어 검증 통과 후보(v2, 오류 -3건 해결)로 전환되었습니다.',
+        text: '꼬인 도형 3건을 고쳐 검사를 통과한 v2를 만들었습니다. (PostGIS ST_MakeValid)',
       });
       return;
     }
@@ -237,7 +237,7 @@ export function useDashboard() {
       setSelectedIssueIndex(null);
       setNotice(
         promoted.status === 'PASSED'
-          ? { tone: 'success', text: `ST_MakeValid 보정본(${versionLabel(promoted.versionId)})이 생성되어 즉시 배포할 수 있습니다.` }
+          ? { tone: 'success', text: `고친 버전(${versionLabel(promoted.versionId)})을 만들었습니다. 바로 배포할 수 있습니다.` }
           : { tone: 'warning', text: '도형 자기교차는 보정되었으나 속성 오류(ID·이름)가 남아 있어 추가 확인이 필요합니다.' }
       );
     } catch (error: unknown) {
