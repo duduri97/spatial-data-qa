@@ -12,7 +12,20 @@ const ACTIVITY_WINDOW = 30_000;
 const INTERVAL = 15_000;
 const ACTIONS_SEEN = new Set<Action>();
 let coordinateCopySeen = false;
+const OPT_OUT_KEY = 'portfolio-analytics-opt-out';
 let send: ((event: EventName, scenario?: string) => void) | undefined;
+
+// The owner opens any demo once with ?analytics=off; this browser then stays out of the counts until ?analytics=on.
+function optedOut(mode: string | null): boolean {
+  try {
+    const storage = window.localStorage;
+    if (mode === 'off') storage.setItem(OPT_OUT_KEY, '1');
+    if (mode === 'on') storage.removeItem(OPT_OUT_KEY);
+    return mode === 'off' || (mode !== 'test' && storage.getItem(OPT_OUT_KEY) === '1');
+  } catch {
+    return mode === 'off';
+  }
+}
 
 function inboundSource(url: URL, referrer: string): string {
   const marked = url.searchParams.get('from');
@@ -49,7 +62,7 @@ export function startPortfolioAnalytics(site: Site) {
   if (send || !endpoint || window.location.origin !== 'https://duduri97.github.io') return;
   const url = new URL(window.location.href);
   const mode = url.searchParams.get('analytics');
-  if (mode === 'off' || navigator.doNotTrack === '1' ||
+  if (optedOut(mode) || navigator.doNotTrack === '1' ||
       (navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl) return;
 
   const source = inboundSource(url, document.referrer);

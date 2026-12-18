@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-function setupPage(href: string) {
+function setupPage(href: string, localStorage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>) {
   const documentHandlers = new Map<string, (event: Event) => void>();
   const windowHandlers = new Map<string, () => void>();
   const page = {
@@ -11,6 +11,7 @@ function setupPage(href: string) {
   const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
   vi.stubGlobal('window', {
     location: new URL(href),
+    localStorage,
     setInterval,
     addEventListener: (name: string, handler: () => void) => windowHandlers.set(name, handler),
   });
@@ -94,5 +95,25 @@ describe('public demo analytics', () => {
     const local = setupPage('http://localhost:4174/spatial-data-qa/');
     startPortfolioAnalytics('qa');
     expect(local.events()).toEqual([]);
+  });
+
+  it('keeps the owner browser out of the counts after analytics=off until analytics=on', async () => {
+    const stored = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => stored.get(key) ?? null,
+      setItem: (key: string, value: string) => void stored.set(key, value),
+      removeItem: (key: string) => void stored.delete(key),
+    };
+    const open = async (href: string) => {
+      vi.resetModules();
+      const page = setupPage(href, storage);
+      (await import('./portfolioAnalytics')).startPortfolioAnalytics('qa');
+      return page.events().map(({ event }) => event);
+    };
+    expect(await open('https://duduri97.github.io/spatial-data-qa/?analytics=off')).toEqual([]);
+    expect(await open('https://duduri97.github.io/spatial-data-qa/?from=github')).toEqual([]);
+    expect(await open('https://duduri97.github.io/spatial-data-qa/?analytics=test')).toEqual(['page_open']);
+    expect(await open('https://duduri97.github.io/spatial-data-qa/?analytics=on')).toEqual(['page_open']);
+    expect(await open('https://duduri97.github.io/spatial-data-qa/')).toEqual(['page_open']);
   });
 });
