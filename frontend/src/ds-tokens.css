@@ -1,0 +1,144 @@
+/*
+ * duduri97 UI v1 — shared design tokens and top bar.
+ * The same file is copied into every portfolio repo (hub assets/, demos src/ds-tokens.css).
+ * Change it here first, then copy; keep the version line in step.
+ */
+:root {
+  --d-accent: #4f46e5;
+  --d-accent-hover: #4338ca;
+  --d-accent-soft: #eef2ff;
+  --d-on-accent: #ffffff;
+  --d-bg: #fafaf9;
+  --d-surface: #ffffff;
+  --d-surface-2: #f4f4f5;
+  --d-line: #e7e5e4;
+  --d-ink: #18181b;
+  --d-ink-2: #3f3f46;
+  --d-muted: #71717a;
+  --d-ok: #059669;
+  --d-warn: #d97706;
+  --d-bad: #e11d48;
+  --d-glass: rgba(255, 255, 255, 0.86);
+  --d-font: Pretendard, 'Pretendard Variable', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Segoe UI', sans-serif;
+  --d-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --d-r-card: 14px;
+  --d-r-input: 10px;
+  --d-r-pill: 999px;
+  --d-shadow: 0 8px 24px rgba(24, 24, 27, 0.12);
+  --d-bar-h: 52px;
+}
+
+/* Night variant: only the 3D twin uses it. Same shapes, darker surfaces, lighter indigo. */
+[data-theme='night'] {
+  --d-accent: #818cf8;
+  --d-accent-hover: #a5b4fc;
+  --d-accent-soft: rgba(129, 140, 248, 0.16);
+  --d-on-accent: #0b0d12;
+  --d-bg: #0b0d12;
+  --d-surface: #15171e;
+  --d-surface-2: #1d2029;
+  --d-line: #2a2d38;
+  --d-ink: #f4f4f5;
+  --d-ink-2: #d4d4d8;
+  --d-muted: #a1a1aa;
+  --d-ok: #34d399;
+  --d-warn: #fbbf24;
+  --d-bad: #fb7185;
+  --d-glass: rgba(21, 23, 30, 0.82);
+  --d-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+/* Small uppercase mono label, e.g. "3D · TWIN". */
+.d-label { font-family: var(--d-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--d-muted); }
+
+/* ---- Top bar: [d] duduri97 / project · other demos ▾ · GitHub ---- */
+.d-bar {
+  height: var(--d-bar-h);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 16px;
+  background: var(--d-glass);
+  -webkit-backdrop-filter: saturate(1.4) blur(10px);
+  backdrop-filter: saturate(1.4) blur(10px);
+  border-bottom: 1px solid var(--d-line);
+  font-family: var(--d-font);
+  font-size: 14px;
+  color: var(--d-ink);
+  position: relative;
+  z-index: 60;
+  box-sizing: border-box;
+}
+.d-bar * { box-sizing: border-box; }
+.d-bar a, .d-pill-bar a { color: inherit; text-decoration: none; }
+.d-bar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.d-logo { display: inline-flex; align-items: center; gap: 9px; font-weight: 800; font-size: 16px; letter-spacing: -0.01em; white-space: nowrap; }
+.d-logo i { width: 26px; height: 26px; border-radius: 8px; background: var(--d-accent); color: var(--d-on-accent); display: grid; place-items: center; font-style: normal; font-size: 13px; font-weight: 800; }
+.d-sep { color: var(--d-line); }
+.d-title { color: var(--d-ink-2); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.d-bar-right { display: flex; align-items: center; gap: 4px; }
+.d-link { color: var(--d-muted) !important; padding: 7px 10px; border-radius: 9px; white-space: nowrap; }
+.d-link:hover, .d-link:focus-visible { color: var(--d-ink) !important; background: var(--d-surface-2); }
+.d-menu { position: relative; }
+.d-menu > summary {
+  list-style: none;
+  cursor: pointer;
+  color: var(--d-ink);
+  background: var(--d-surface);
+  border: 1px solid var(--d-line);
+  border-radius: var(--d-r-pill);
+  padding: 6px 14px;
+  white-space: nowrap;
+  user-select: none;
+}
+.d-menu > summary::-webkit-details-marker { display: none; }
+.d-menu > summary::after { content: '▾'; margin-left: 6px; font-size: 10px; color: var(--d-muted); }
+.d-menu > summary:hover, .d-menu[open] > summary { border-color: var(--d-accent); color: var(--d-accent); }
+.d-drop {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  min-width: 230px;
+  background: var(--d-surface);
+  border: 1px solid var(--d-line);
+  border-radius: var(--d-r-card);
+  padding: 6px;
+  box-shadow: var(--d-shadow);
+  display: flex;
+  flex-direction: column;
+}
+.d-menu:not([open]) > .d-drop { display: none; }
+.d-drop a { text-decoration: none !important; display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 9px; color: var(--d-ink); }
+.d-drop a:hover, .d-drop a:focus-visible { background: var(--d-surface-2); }
+.d-drop a[aria-current='page'] { background: var(--d-accent-soft); color: var(--d-accent); font-weight: 700; }
+.d-drop small { margin-left: auto; color: var(--d-muted); font-size: 12px; }
+.d-bar a:focus-visible, .d-menu > summary:focus-visible { outline: 2px solid var(--d-accent); outline-offset: 2px; }
+
+/* Floating pill version for full-bleed map screens. */
+.d-pill-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 6px 0 5px;
+  background: var(--d-glass);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--d-line);
+  border-radius: var(--d-r-pill);
+  box-shadow: var(--d-shadow);
+  font-family: var(--d-font);
+  font-size: 13px;
+  color: var(--d-ink);
+}
+.d-pill-bar .d-logo { font-size: 14px; padding-right: 4px; }
+.d-pill-bar .d-logo i { width: 24px; height: 24px; border-radius: 999px; font-size: 12px; }
+.d-pill-bar .d-menu > summary { padding: 4px 11px; border: 0; background: var(--d-surface-2); }
+
+@media (max-width: 760px) {
+  .d-bar { padding: 0 10px; gap: 8px; }
+  .d-bar .d-hide-sm { display: none; }
+  .d-title { max-width: 38vw; }
+  .d-drop { position: fixed; left: 10px; right: 10px; top: calc(var(--d-bar-h) + 6px); }
+}

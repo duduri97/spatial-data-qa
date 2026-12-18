@@ -10,6 +10,7 @@ import { useDashboard } from './useDashboard';
 import { trackCoordinateResultCopy, trackPortfolioAction } from './portfolioAnalytics';
 import { GeoToolWorkbench } from './GeoToolWorkbench';
 import { transformPoint, type SupportedCrs } from './crsTransform';
+import { DBar } from './DBar';
 const ZoneMap = lazy(() => import('./ZoneMap').then(({ ZoneMap }) => ({ default: ZoneMap })));
 
 const EMPTY_ISSUES: VersionDetail['issues'] = [];
@@ -79,8 +80,10 @@ export function App() {
   }
 
   return (
+    <div className="page">
+    <a className="skip-link" href="#main-content">본문 바로가기</a>
+    <DBar current="qa" title="공간데이터 QA" repo="spatial-data-qa" />
     <div className="shell">
-      <a className="skip-link" href="#main-content">본문 바로가기</a>
       <aside className="sidebar" aria-label="대시보드 탐색">
         <a href="#overview" className="brand">
           <span className="brand-mark"><Layers3 size={22} /></span>
@@ -103,11 +106,6 @@ export function App() {
       <main className="main-content" id="main-content">
         <header className="topbar">
           <span className="breadcrumb"><Layers3 size={15} />레이어<ChevronRight size={13} />설비 안전구역 <span className="small-badge">PostGIS 검증</span></span>
-          <div className="tool-cross-links" aria-label="공통 포털 이동">
-            <a href="https://duduri97.github.io/#projects">← duduri97</a>
-            <a href="https://duduri97.github.io/realtime-3d-twin/?from=portfolio#preset=subsurface" target="_blank" rel="noreferrer">3D 트윈 ↗</a>
-            <a href="https://github.com/duduri97" target="_blank" rel="noreferrer">GitHub ↗</a>
-          </div>
           {DEMO ? (
             <span className="environment-label"><ShieldCheck size={15} />인터랙티브 시뮬레이션 데모</span>
           ) : (
@@ -183,28 +181,13 @@ export function App() {
             {notice && <div className={`notice ${notice.tone}`}>{notice.tone === 'success' ? <Check size={16} /> : <CircleAlert size={16} />}{notice.text}</div>}
           </div>
 
-          <section
-            aria-label="바로 해 보기"
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              gap: 8,
-              padding: '10px 14px',
-              marginBottom: 14,
-              borderRadius: 12,
-              background: 'rgba(14, 165, 233, 0.1)',
-              border: '1px solid rgba(56, 189, 248, 0.35)',
-              fontSize: 13,
-            }}
-          >
-            <strong style={{ color: '#0369a1' }}>바로 해 보기</strong>
+          <section aria-label="바로 해 보기" className="quick-strip">
+            <strong>바로 해 보기</strong>
             {issues.length > 0 && (
               <button
                 type="button"
                 className="button primary"
-                style={{ padding: '6px 12px', fontSize: 12.5 }}
-                onClick={() => {
+                                onClick={() => {
                   selectIssue(0);
                   document.getElementById('review')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 }}
@@ -215,8 +198,7 @@ export function App() {
             <button
               type="button"
               className="button secondary"
-              style={{ padding: '6px 12px', fontSize: 12.5 }}
-              onClick={() => {
+                            onClick={() => {
                 trackPortfolioAction('qa_profiler_used');
                 document.getElementById('crs-tools')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
               }}
@@ -226,8 +208,7 @@ export function App() {
             <a
               href="https://duduri97.github.io/tools/wkt-geojson/"
               className="button button-quiet"
-              style={{ padding: '6px 12px', fontSize: 12.5, textDecoration: 'none' }}
-            >
+                          >
               ③ 지도에 그려 보기 ↗
             </a>
           </section>
@@ -384,6 +365,7 @@ export function App() {
           </button>
         </div>
       </dialog>
+    </div>
     </div>
   );
 }
