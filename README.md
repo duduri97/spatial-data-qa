@@ -4,9 +4,10 @@
 [![Deploy Demo](https://github.com/duduri97/spatial-data-qa/actions/workflows/pages.yml/badge.svg)](https://github.com/duduri97/spatial-data-qa/actions/workflows/pages.yml)
 [![Vitest 15/15 + PostGIS 3.4 CI](https://img.shields.io/badge/Tests-15%2F15_Vitest_%2B_PostGIS_3.4_CI-10b981)](https://github.com/duduri97/spatial-data-qa/actions)
 
-> **Ecosystem Navigation**: [🌐 Tool Hub (`duduri97.github.io`)](https://duduri97.github.io/?from=github) · [🧊 `realtime-3d-twin`](https://github.com/duduri97/realtime-3d-twin) · [🛡️ `spatial-openapi-sdk`](https://github.com/duduri97/spatial-openapi-sdk) · [⚡ `sql-tuning-lab`](https://github.com/duduri97/sql-tuning-lab) · [**🗺️ `spatial-data-qa`**](https://github.com/duduri97/spatial-data-qa) · [👤 Profile](https://github.com/duduri97)
+**PostGIS로 공간데이터 위상 오류를 찾아 보정하고, 검증을 통과한 버전만 배포·롤백하는 콘솔입니다.** 브라우저에서 바로 쓰는 좌표계 변환·데이터 품질 진단 도구도 함께 있습니다.
 
-**PostGIS 공간데이터 위상 검수(`ST_IsValidDetail` · `ST_MakeValid`) · 버전 배포/롤백(`409 Conflict`) · 게이트웨이 보상 아웃박스(`Outbox`) 콘솔** + **100% 브라우저 로컬 공간정보·백엔드 개발자 워크벤치(한국 4종 좌표계 변환기 · 100점 데이터 품질 프로파일러 · 공간분석 · HikariCP 풀 계산기)**
+- **결과:** 서울 기준 Web Mercator 면적 과대 `+59.1%`를 `EPSG:5186`으로 보정 · 좌표 폭탄 업로드를 메모리 `O(1)` 스트리밍으로 차단 · Vitest `15/15` + PostGIS 3.4 CI
+- **바로 보기:** [라이브 QA 콘솔](https://duduri97.github.io/spatial-data-qa/?from=github) · [좌표계 변환기](https://duduri97.github.io/tools/crs-converter/?from=github) · [WKT ↔ GeoJSON 편집기](https://duduri97.github.io/tools/wkt-geojson/?from=github)
 
 > **English Overview**: Full-stack **PostGIS 3.4 + Spring Boot + React/OpenLayers** spatial data quality gate & versioned publishing console paired with a **zero-upload client-side GIS workbench**:
 > - **Backend QA & Safe Publishing**: `O(1)` Jackson streaming coordinate-bomb DoS guard, `ST_IsValidDetail` self-intersection pinpointing, 1-click `ST_MakeValid` repair (`+59.1%` Web Mercator area distortion corrected via `EPSG:5186`), optimistic revision locking (`409 Conflict`), `CWE-113`-safe streaming NDJSON export, and `afterCommit` Outbox cache invalidation.
@@ -79,6 +80,10 @@ npm install
 npm test
 npm run build
 ```
+
+## 관련 저장소·도구
+
+> **Ecosystem Navigation**: [🌐 Tool Hub (`duduri97.github.io`)](https://duduri97.github.io/?from=github) · [🧊 `realtime-3d-twin`](https://github.com/duduri97/realtime-3d-twin) · [🛡️ `spatial-openapi-sdk`](https://github.com/duduri97/spatial-openapi-sdk) · [⚡ `sql-tuning-lab`](https://github.com/duduri97/sql-tuning-lab) · [**🗺️ `spatial-data-qa`**](https://github.com/duduri97/spatial-data-qa) · [👤 Profile](https://github.com/duduri97)
 
 ## License
 
