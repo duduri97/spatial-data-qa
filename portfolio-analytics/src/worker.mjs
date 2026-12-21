@@ -7,7 +7,7 @@ const SITE_EVENTS = new Map([
   ['twin', new Set(['twin_preset_selected', 'twin_equipment_selected', 'twin_replay_started', 'twin_valve_simulated', 'twin_mission_completed'])],
   ['portal', new Set(['portal_search', 'portal_preview_opened', 'qa_crs_result_copied'])],
   ['tools', new Set(['tool_used', 'share_link_copied', 'qa_crs_result_copied'])],
-  ['world', new Set(['world_card_opened', 'world_project_opened', 'world_try_started', 'world_try_completed', 'world_story_started', 'world_story_completed', 'world_guide_completed'])],
+  ['world', new Set(['world_card_opened', 'world_project_opened', 'world_try_started', 'world_try_completed', 'world_story_started', 'world_story_completed', 'world_guide_completed', 'world_photo_saved', 'world_language_used'])],
   ['map', new Set()],
 ]);
 const SOURCES = new Set([
@@ -35,6 +35,8 @@ const SCENARIOS = new Map([
   ['world_story_started', WORLD_STORIES],
   ['world_story_completed', WORLD_STORIES],
   ['world_guide_completed', new Set(['tour', 'story'])],
+  ['world_photo_saved', new Set(['save', 'share'])],
+  ['world_language_used', new Set(['ko', 'en'])],
 ]);
 const TOOL_ENTRIES = new Set(['default', 'crs', 'wkt', 'explain', 'hikaricp', 'geojson-qa', 'crypto']);
 const ENVIRONMENTS = new Set(['production', 'test']);

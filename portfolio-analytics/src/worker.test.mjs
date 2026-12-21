@@ -90,6 +90,7 @@ test('records how far someone got in the world: which building, which story', as
     ['world_story_started', 'creation'], ['world_story_completed', 'jonah'],
     ['world_story_started', 'sower'], ['world_story_started', 'babel'], ['world_story_completed', 'joseph'],
     ['world_guide_completed', 'tour'], ['world_guide_completed', 'story'],
+    ['world_photo_saved', 'save'], ['world_photo_saved', 'share'], ['world_language_used', 'ko'], ['world_language_used', 'en'],
   ];
   for (const [event, scenario] of good) {
     const { response, writes } = await run({ ...world, event, scenario });
@@ -104,6 +105,8 @@ test('records how far someone got in the world: which building, which story', as
     { event: 'world_try_started', scenario: 'map' }, // no try in that building
     { event: 'world_try_completed' },
     { event: 'world_guide_completed', scenario: 'none' },
+    { event: 'world_photo_saved', scenario: 'none' },
+    { event: 'world_language_used', scenario: 'ja' },
     { event: 'page_open', scenario: 'twin' },
     { event: 'world_card_opened', scenario: 'qa', site: 'portal' },
   ]) {
