@@ -86,6 +86,7 @@ test('records how far someone got in the world: which building, which story', as
   const world = { ...base, site: 'world' };
   const good = [
     ['world_card_opened', 'twin'], ['world_card_opened', 'map'], ['world_project_opened', 'qa'],
+    ['world_try_started', 'sql'], ['world_try_completed', 'twin'],
     ['world_story_started', 'creation'], ['world_story_completed', 'jonah'],
     ['world_guide_completed', 'tour'], ['world_guide_completed', 'story'],
   ];
@@ -99,6 +100,8 @@ test('records how far someone got in the world: which building, which story', as
     { event: 'world_card_opened', scenario: 'jonah' },
     { event: 'world_story_started', scenario: 'qa' },
     { event: 'world_story_started', scenario: 'free text' },
+    { event: 'world_try_started', scenario: 'map' }, // no try in that building
+    { event: 'world_try_completed' },
     { event: 'world_guide_completed', scenario: 'none' },
     { event: 'page_open', scenario: 'twin' },
     { event: 'world_card_opened', scenario: 'qa', site: 'portal' },
