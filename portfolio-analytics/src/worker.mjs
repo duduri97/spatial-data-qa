@@ -7,7 +7,7 @@ const SITE_EVENTS = new Map([
   ['twin', new Set(['twin_preset_selected', 'twin_equipment_selected', 'twin_replay_started', 'twin_valve_simulated', 'twin_mission_completed'])],
   ['portal', new Set(['portal_search', 'portal_preview_opened', 'qa_crs_result_copied'])],
   ['tools', new Set(['tool_used', 'share_link_copied', 'qa_crs_result_copied'])],
-  ['world', new Set()],
+  ['world', new Set(['world_card_opened', 'world_project_opened', 'world_story_started', 'world_story_completed', 'world_guide_completed'])],
   ['map', new Set()],
 ]);
 const SOURCES = new Set([
@@ -18,6 +18,20 @@ const SOURCES = new Set([
   'other',
 ]);
 const PRESETS = new Set(['subsurface', 'parallel', 'filter', 'monitor', 'replay', 'reconcile', 'auth']);
+const WORLD_BUILDINGS = new Set(['twin', 'qa', 'api', 'sql', 'map']);
+const WORLD_STORIES = new Set([
+  'creation', 'noah', 'sea', 'cana', 'bread', 'samaritan', 'sheep', 'home',
+  'zacchaeus', 'water', 'jonah',
+]);
+// Events that say which one: any other event must send 'none'.
+const SCENARIOS = new Map([
+  ['twin_preset_selected', PRESETS],
+  ['world_card_opened', WORLD_BUILDINGS],
+  ['world_project_opened', WORLD_BUILDINGS],
+  ['world_story_started', WORLD_STORIES],
+  ['world_story_completed', WORLD_STORIES],
+  ['world_guide_completed', new Set(['tour', 'story'])],
+]);
 const TOOL_ENTRIES = new Set(['default', 'crs', 'wkt', 'explain', 'hikaricp', 'geojson-qa', 'crypto']);
 const ENVIRONMENTS = new Set(['production', 'test']);
 const HEADERS = {
@@ -40,7 +54,7 @@ function validEvent(data) {
   return events && (COMMON_EVENTS.has(event) || events.has(event) || isConverterEvent) &&
     SOURCES.has(source) && ENVIRONMENTS.has(environment) &&
     validEntry &&
-    (event === 'twin_preset_selected' ? PRESETS.has(scenario) : scenario === 'none');
+    (SCENARIOS.has(event) ? SCENARIOS.get(event).has(scenario) : scenario === 'none');
 }
 
 async function readEvent(request) {

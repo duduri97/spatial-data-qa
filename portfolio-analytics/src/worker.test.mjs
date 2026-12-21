@@ -82,6 +82,33 @@ test('records the world and the map viewer as their own sites, and visits from t
   }
 });
 
+test('records how far someone got in the world: which building, which story', async () => {
+  const world = { ...base, site: 'world' };
+  const good = [
+    ['world_card_opened', 'twin'], ['world_card_opened', 'map'], ['world_project_opened', 'qa'],
+    ['world_story_started', 'creation'], ['world_story_completed', 'jonah'],
+    ['world_guide_completed', 'tour'], ['world_guide_completed', 'story'],
+  ];
+  for (const [event, scenario] of good) {
+    const { response, writes } = await run({ ...world, event, scenario });
+    assert.equal(response.status, 204, `${event} ${scenario}`);
+    assert.deepEqual(writes, [{ indexes: ['world:test'], blobs: ['world', event, 'direct', 'test', 'default', scenario], doubles: [1, 0] }]);
+  }
+  for (const bad of [
+    { event: 'world_card_opened' }, // which building is required
+    { event: 'world_card_opened', scenario: 'jonah' },
+    { event: 'world_story_started', scenario: 'qa' },
+    { event: 'world_story_started', scenario: 'free text' },
+    { event: 'world_guide_completed', scenario: 'none' },
+    { event: 'page_open', scenario: 'twin' },
+    { event: 'world_card_opened', scenario: 'qa', site: 'portal' },
+  ]) {
+    const { response, writes } = await run({ ...world, ...bad });
+    assert.equal(response.status, 400, JSON.stringify(bad));
+    assert.equal(writes.length, 0);
+  }
+});
+
 test('converter events are scoped to CRS and refuse raw inputs', async () => {
   for (const event of ['crs_result_copied', 'crs_csv_download', 'crs_completed']) {
     const data = { ...base, site: 'tools', entry: 'crs', event };

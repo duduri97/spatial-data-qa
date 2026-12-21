@@ -6,6 +6,7 @@ QA·3D 트윈과 홈·도구·월드·지도 뷰어가 공용 Worker로 이벤�
 
 - `page_open`은 데모 페이지가 처음 보일 때 한 번 기록합니다. 새로고침은 새 열림으로 셉니다.
 - `first_action`은 페이지에서 처음으로 오류, 보정, 시나리오, 설비 또는 리플레이를 사용했을 때 한 번 기록합니다. 행동별 숫자는 페이지를 연 뒤 해당 종류를 한 번이라도 사용한 횟수입니다. 시나리오 선택은 첫 선택만 집계하고 URL로 직접 들어올 때의 프리셋은 별도로 기록합니다.
+- 월드(`world`)는 어디까지 했는지도 셉니다. `world_card_opened`(건물 카드 열림)·`world_project_opened`(카드에서 데모·저장소로 이동)는 건물 이름, `world_story_started`·`world_story_completed`(이야기 시작·완료)는 이야기 이름, `world_guide_completed`(첫 1분 안내 완료)는 모드를 `scenario`에 담습니다. 페이지를 한 번 연 동안 같은 이름은 한 번만 셉니다.
 - 입력 후 30초 동안 화면이 보인 시간을 쌓습니다. `active_15s`는 15초 간격의 총 활동 시간이며 `active_30s`는 30초 이상 활동한 페이지 열림 수입니다. 숨겨진 탭과 15초 미만의 남은 시간은 집계하지 않습니다.
 - `from=github`, `from=notion`, `from=blog`, `from=portfolio`, `from=pdf`(이력서 PDF), `from=world`(포트폴리오 월드) 링크로 유입을 구분할 수 있습니다. 표식이 없는 링크는 허용된 참조 호스트 분류를 사용합니다. `analytics=test`는 점검용으로 표시하고, `analytics=off`는 수집을 끕니다. `Do Not Track`과 `Global Privacy Control` 신호도 존중합니다.
 
