@@ -23,7 +23,7 @@ const WORLD_BUILDINGS = new Set(['twin', 'qa', 'api', 'sql', 'map']);
 const WORLD_TRIES = new Set(['qa', 'sql', 'twin']);
 const WORLD_STORIES = new Set([
   'creation', 'noah', 'sea', 'cana', 'bread', 'samaritan', 'sheep', 'home',
-  'zacchaeus', 'water', 'jonah', 'sower', 'babel', 'joseph',
+  'zacchaeus', 'water', 'jonah', 'sower', 'babel', 'joseph', 'star',
 ]);
 // Events that say which one: any other event must send 'none'.
 const SCENARIOS = new Map([

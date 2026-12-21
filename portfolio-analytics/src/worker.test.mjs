@@ -88,7 +88,7 @@ test('records how far someone got in the world: which building, which story', as
     ['world_card_opened', 'twin'], ['world_card_opened', 'map'], ['world_project_opened', 'qa'],
     ['world_try_started', 'sql'], ['world_try_completed', 'twin'],
     ['world_story_started', 'creation'], ['world_story_completed', 'jonah'],
-    ['world_story_started', 'sower'], ['world_story_started', 'babel'], ['world_story_completed', 'joseph'],
+    ['world_story_started', 'sower'], ['world_story_started', 'babel'], ['world_story_completed', 'joseph'], ['world_story_started', 'star'], ['world_story_completed', 'star'],
     ['world_guide_completed', 'tour'], ['world_guide_completed', 'story'],
     ['world_photo_saved', 'save'], ['world_photo_saved', 'share'], ['world_language_used', 'ko'], ['world_language_used', 'en'],
   ];
