@@ -19,11 +19,13 @@ const SOURCES = new Set([
 ]);
 const PRESETS = new Set(['subsurface', 'parallel', 'filter', 'monitor', 'replay', 'reconcile', 'auth']);
 const WORLD_BUILDINGS = new Set(['twin', 'qa', 'api', 'sql', 'map']);
-// Buildings with a thirty-second try inside.
-const WORLD_TRIES = new Set(['qa', 'sql', 'twin']);
+// Every building has a thirty-second try inside.
+const WORLD_TRIES = WORLD_BUILDINGS;
 const WORLD_STORIES = new Set([
   'creation', 'noah', 'sea', 'cana', 'bread', 'samaritan', 'sheep', 'home',
   'zacchaeus', 'water', 'jonah', 'sower', 'babel', 'joseph', 'star',
+  // The story through the five project buildings.
+  'atlas',
 ]);
 // Events that say which one: any other event must send 'none'.
 const SCENARIOS = new Map([
