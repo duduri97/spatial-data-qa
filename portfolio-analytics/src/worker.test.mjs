@@ -62,6 +62,26 @@ test('records portal and standalone tool visits from Google and Naver search eng
   }
 });
 
+test('records the world and the map viewer as their own sites, and visits from the resume PDF and the world', async () => {
+  for (const site of ['world', 'map']) {
+    for (const event of ['page_open', 'first_action', 'active_15s', 'active_30s']) {
+      const { response, writes } = await run({ ...base, site, event, source: 'pdf' });
+      assert.equal(response.status, 204);
+      assert.deepEqual(writes[0].blobs, [site, event, 'pdf', 'test', 'default', 'none']);
+    }
+    for (const extra of [{ event: 'portal_search' }, { entry: 'crs' }]) {
+      const rejected = await run({ ...base, site, ...extra });
+      assert.equal(rejected.response.status, 400);
+      assert.equal(rejected.writes.length, 0);
+    }
+  }
+  for (const site of ['portal', 'tools', 'qa', 'twin', 'map']) {
+    for (const source of ['pdf', 'world']) {
+      assert.equal((await run({ ...base, site, source })).response.status, 204);
+    }
+  }
+});
+
 test('converter events are scoped to CRS and refuse raw inputs', async () => {
   for (const event of ['crs_result_copied', 'crs_csv_download', 'crs_completed']) {
     const data = { ...base, site: 'tools', entry: 'crs', event };

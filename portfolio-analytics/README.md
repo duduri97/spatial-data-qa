@@ -1,15 +1,17 @@
 # 공개 데모 방문 집계
 
-QA와 3D 트윈의 GitHub Pages 빌드에서 공용 Worker로 이벤트를 보냅니다. Worker는 Cloudflare Analytics Engine의 `portfolio_demo_events`에 씁니다. 집계 조회는 Cloudflare 계정에서 합니다.
+QA·3D 트윈과 홈·도구·월드·지도 뷰어가 공용 Worker로 이벤트를 보냅니다. 뒤의 네 곳은 `duduri97.github.io/assets/portal-beacon.js`를 함께 쓰고, 사이트 이름은 `portal`·`tools`·`world`·`map`입니다. Worker는 Cloudflare Analytics Engine의 `portfolio_demo_events`에 씁니다. 집계 조회는 Cloudflare 계정에서 합니다.
 
 ## 값의 의미
 
 - `page_open`은 데모 페이지가 처음 보일 때 한 번 기록합니다. 새로고침은 새 열림으로 셉니다.
 - `first_action`은 페이지에서 처음으로 오류, 보정, 시나리오, 설비 또는 리플레이를 사용했을 때 한 번 기록합니다. 행동별 숫자는 페이지를 연 뒤 해당 종류를 한 번이라도 사용한 횟수입니다. 시나리오 선택은 첫 선택만 집계하고 URL로 직접 들어올 때의 프리셋은 별도로 기록합니다.
 - 입력 후 30초 동안 화면이 보인 시간을 쌓습니다. `active_15s`는 15초 간격의 총 활동 시간이며 `active_30s`는 30초 이상 활동한 페이지 열림 수입니다. 숨겨진 탭과 15초 미만의 남은 시간은 집계하지 않습니다.
-- `from=github`, `from=notion`, `from=blog`, `from=portfolio` 링크로 유입을 구분할 수 있습니다. 표식이 없는 링크는 허용된 참조 호스트 분류를 사용합니다. `analytics=test`는 점검용으로 표시하고, `analytics=off`는 수집을 끕니다. `Do Not Track`과 `Global Privacy Control` 신호도 존중합니다.
+- `from=github`, `from=notion`, `from=blog`, `from=portfolio`, `from=pdf`(이력서 PDF), `from=world`(포트폴리오 월드) 링크로 유입을 구분할 수 있습니다. 표식이 없는 링크는 허용된 참조 호스트 분류를 사용합니다. `analytics=test`는 점검용으로 표시하고, `analytics=off`는 수집을 끕니다. `Do Not Track`과 `Global Privacy Control` 신호도 존중합니다.
 
 ## 배포 및 조회
+
+Worker는 목록에 없는 사이트나 출처를 400으로 거절합니다. 새 값을 넣을 때는 Worker를 먼저 배포하고, 사이트는 그다음에 배포합니다.
 
 ```sh
 node --test portfolio-analytics/src/worker.test.mjs

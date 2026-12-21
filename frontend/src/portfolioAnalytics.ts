@@ -6,6 +6,7 @@ const SOURCES = new Set([
   'github', 'notion', 'blog', 'portfolio', 'geeknews',
   'google', 'naver', 'reddit', 'devto', 'okky',
   'remember', 'wanted', 'linkedin', 'jumpit', 'jobkorea', 'saramin', 'jobplanet', 'rallit',
+  'pdf', 'world',
 ]);
 const PRESETS = new Set(['subsurface', 'parallel', 'filter', 'monitor', 'replay', 'reconcile', 'auth']);
 const ACTIVITY_WINDOW = 30_000;

@@ -7,11 +7,14 @@ const SITE_EVENTS = new Map([
   ['twin', new Set(['twin_preset_selected', 'twin_equipment_selected', 'twin_replay_started', 'twin_valve_simulated', 'twin_mission_completed'])],
   ['portal', new Set(['portal_search', 'portal_preview_opened', 'qa_crs_result_copied'])],
   ['tools', new Set(['tool_used', 'share_link_copied', 'qa_crs_result_copied'])],
+  ['world', new Set()],
+  ['map', new Set()],
 ]);
 const SOURCES = new Set([
   'direct', 'github', 'notion', 'blog', 'portfolio', 'geeknews',
   'google', 'naver', 'reddit', 'devto', 'okky',
   'remember', 'wanted', 'linkedin', 'jumpit', 'jobkorea', 'saramin', 'jobplanet', 'rallit',
+  'pdf', 'world',
   'other',
 ]);
 const PRESETS = new Set(['subsurface', 'parallel', 'filter', 'monitor', 'replay', 'reconcile', 'auth']);

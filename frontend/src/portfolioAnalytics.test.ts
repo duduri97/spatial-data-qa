@@ -70,6 +70,15 @@ describe('public demo analytics', () => {
     ]);
   });
 
+  it('keeps visits from the resume PDF and the portfolio world apart from direct visits', async () => {
+    for (const source of ['pdf', 'world']) {
+      vi.resetModules();
+      const page = setupPage(`https://duduri97.github.io/spatial-data-qa/?from=${source}`);
+      (await import('./portfolioAnalytics')).startPortfolioAnalytics('qa');
+      expect(page.events().map((event) => event.source)).toEqual([source]);
+    }
+  });
+
   it('pauses timing when hidden and stops counting after the inactivity window', async () => {
     const page = setupPage('https://duduri97.github.io/spatial-data-qa/');
     const { startPortfolioAnalytics } = await import('./portfolioAnalytics');
