@@ -23,7 +23,7 @@ const WORLD_BUILDINGS = new Set(['twin', 'qa', 'api', 'sql', 'map']);
 const WORLD_TRIES = WORLD_BUILDINGS;
 const WORLD_STORIES = new Set([
   'creation', 'noah', 'sea', 'cana', 'bread', 'samaritan', 'sheep', 'home',
-  'zacchaeus', 'water', 'jonah', 'sower', 'babel', 'joseph', 'star',
+  'zacchaeus', 'water', 'jonah', 'sower', 'babel', 'joseph', 'star', 'elijah', 'nehemiah', 'david',
   // The story through the five project buildings.
   'atlas',
 ]);
