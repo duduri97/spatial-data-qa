@@ -5,6 +5,7 @@ import org.springframework.stereotype.Repository;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -18,9 +19,11 @@ class DatasetRepository {
             """;
 
     private final JdbcClient jdbc;
+    private final CollectSettings collect;
 
-    DatasetRepository(JdbcClient jdbc) {
+    DatasetRepository(JdbcClient jdbc, CollectSettings collect) {
         this.jdbc = jdbc;
+        this.collect = collect;
     }
 
     Optional<QaTypes.Layer> layer(String code) {
@@ -47,11 +50,15 @@ class DatasetRepository {
     }
 
     List<QaTypes.Dataset> datasets() {
-        record Row(QaTypes.Dataset dataset, String layerCode, String layerName, QaTypes.GeometryKind kind) {}
+        record Row(QaTypes.Dataset dataset, String layerCode, String layerName, QaTypes.GeometryKind kind,
+                   OffsetDateTime lastReceivedAt) {}
+        OffsetDateTime now = OffsetDateTime.now();
         List<Row> rows = jdbc.sql("""
                 SELECT d.code, d.name, d.change_mode, d.cadence, d.role, %s AS classified,
                        t.name AS topic_name, parent.name AS parent_topic_name,
-                       l.code AS layer_code, l.name AS layer_name, l.geometry_kind
+                       l.code AS layer_code, l.name AS layer_name, l.geometry_kind,
+                       (SELECT max(r.finished_at) FROM dataset_receipt r
+                        WHERE r.layer_code = l.code AND r.status IN ('STORED', 'UNCHANGED')) AS last_received_at
                 FROM dataset d
                 JOIN layer l ON l.dataset_code = d.code
                 LEFT JOIN dataset_topic t ON t.code = d.topic_code
@@ -64,14 +71,17 @@ class DatasetRepository {
                             rs.getString("change_mode"), rs.getString("cadence"), role(rs),
                             rs.getBoolean("classified"), new ArrayList<>());
                     return new Row(dataset, rs.getString("layer_code"), rs.getString("layer_name"),
-                            QaTypes.GeometryKind.valueOf(rs.getString("geometry_kind")));
+                            QaTypes.GeometryKind.valueOf(rs.getString("geometry_kind")),
+                            rs.getObject("last_received_at", OffsetDateTime.class));
                 }).list();
 
         Map<String, QaTypes.Dataset> byCode = new LinkedHashMap<>();
         for (Row row : rows) {
             QaTypes.Dataset dataset = byCode.computeIfAbsent(row.dataset().code(), code -> row.dataset());
             dataset.layers().add(new QaTypes.LayerSummary(row.layerCode(), row.layerName(), row.kind(),
-                    rules(row.kind(), dataset.role())));
+                    rules(row.kind(), dataset.role()), row.lastReceivedAt(),
+                    CollectSchedule.freshness(dataset.cadence(), row.lastReceivedAt(), now),
+                    collect.covers(row.layerCode())));
         }
         return List.copyOf(byCode.values());
     }

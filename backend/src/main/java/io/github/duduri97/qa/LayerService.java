@@ -20,13 +20,15 @@ class LayerService {
     private final GeoJsonValidator validator;
     private final GatewaySyncService gatewaySync;
     private final DatasetRepository datasets;
+    private final ReceiptRepository receipts;
 
     LayerService(LayerRepository repository, DatasetRepository datasets, GeoJsonValidator validator,
-                 GatewaySyncService gatewaySync) {
+                 GatewaySyncService gatewaySync, ReceiptRepository receipts) {
         this.repository = repository;
         this.datasets = datasets;
         this.validator = validator;
         this.gatewaySync = gatewaySync;
+        this.receipts = receipts;
     }
 
     List<QaTypes.Version> versions(String layer) {
@@ -146,6 +148,11 @@ class LayerService {
         return repository.publications(layer);
     }
 
+    List<QaTypes.Receipt> receipts(String layer) {
+        requireLayer(layer);
+        return receipts.latest(layer);
+    }
+
     List<QaTypes.SyncStatus> syncStatuses(String layer) {
         requireLayer(layer);
         return gatewaySync.listSyncStatuses(layer);
@@ -153,10 +160,26 @@ class LayerService {
 
     @Transactional
     QaTypes.VersionDetails upload(String layer, InputStream input) {
+        UUID id = checkAndInsert(layer, input);
+        receipts.recordUpload(layer, id);
+        return details(layer, id);
+    }
+
+    /** Closes the run and stores its data together, or neither. */
+    @Transactional
+    void storeCollected(String layer, UUID receiptId, EquipmentApiClient.Result result) {
+        boolean changed = !result.contentHash().equals(receipts.newestContentHash(layer));
+        UUID id = changed ? checkAndInsert(layer, new java.io.ByteArrayInputStream(result.geojson())) : null;
+        if (!receipts.finish(receiptId, changed ? QaTypes.ReceiptStatus.STORED : QaTypes.ReceiptStatus.UNCHANGED, result, id)) {
+            throw new IllegalStateException("The run was closed before its data was stored");
+        }
+    }
+
+    private UUID checkAndInsert(String layer, InputStream input) {
         QaTypes.Validation validation = validate(requireLayer(layer), input);
         UUID id = UUID.randomUUID();
         repository.insertVersion(layer, id, validation.status(), validation);
-        return details(layer, id);
+        return id;
     }
 
     @Transactional
@@ -221,6 +244,7 @@ class LayerService {
                 throw new IllegalStateException("Initial sample has validation errors: " + sample);
             }
             repository.insertVersion(layer, versionId, QaTypes.Status.PASSED, validation);
+            receipts.recordUpload(layer, versionId);
             if (repository.advance(layer, versionId, 0)) {
                 repository.recordPublication(layer, 1, QaTypes.Action.PUBLISH, null, versionId);
                 gatewaySync.enqueue(layer, 1L, versionId);
@@ -237,7 +261,7 @@ class LayerService {
         return repository.version(layer, id).orElseThrow(() -> QaException.notFound("버전을 찾을 수 없습니다."));
     }
 
-    private QaTypes.Layer requireLayer(String layer) {
+    QaTypes.Layer requireLayer(String layer) {
         return datasets.layer(layer).orElseThrow(() -> QaException.notFound("레이어를 찾을 수 없습니다."));
     }
 

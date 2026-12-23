@@ -31,6 +31,12 @@ final class QaTypes {
     }
     enum Role { REFERENCE, SUPPORTING, DERIVED }
     enum Action { PUBLISH, ROLLBACK }
+    enum ReceiptSource { UPLOAD, COLLECT }
+    /** UNCHANGED: everything arrived, but it is the same as the version we already have. */
+    enum ReceiptStatus { RUNNING, STORED, UNCHANGED, FAILED }
+    /** TEMPORARY and BAD_DATA are tried again the same day. DAILY_LIMIT waits for the next day, NEEDS_FIX for a person. */
+    enum Failure { TEMPORARY, BAD_DATA, INTERRUPTED, DAILY_LIMIT, NEEDS_FIX }
+    enum Freshness { ON_TIME, LATE, NEVER, NOT_TRACKED }
     enum SyncState { PENDING, SYNCED, SKIPPED_STANDALONE, COMPENSATED_PENDING_RETRY, SUPERSEDED }
 
     record Issue(int featureIndex, String featureId, String code, String message, List<Double> location,
@@ -55,7 +61,12 @@ final class QaTypes {
     /** role is null while the dataset is not classified. */
     record Layer(String code, GeometryKind geometryKind, Role role, boolean classified) {}
     record CheckRule(String code, int allowedPercent) {}
-    record LayerSummary(String code, String name, GeometryKind geometryKind, List<CheckRule> rules) {}
+    /** collectable: this server knows where to collect the layer from. */
+    record LayerSummary(String code, String name, GeometryKind geometryKind, List<CheckRule> rules,
+                        OffsetDateTime lastReceivedAt, Freshness freshness, boolean collectable) {}
+    record Receipt(UUID id, ReceiptSource source, ReceiptStatus status, OffsetDateTime startedAt,
+                   OffsetDateTime finishedAt, Integer rowCount, int duplicateRows, int retries,
+                   Failure failure, String message, UUID versionId) {}
     record Topic(String name, String parentName) {}
     record Dataset(String code, String name, Topic topic, String changeMode, String cadence, Role role,
                    boolean classified, List<LayerSummary> layers) {}

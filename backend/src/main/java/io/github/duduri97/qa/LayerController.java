@@ -30,11 +30,13 @@ import java.util.UUID;
 class LayerController {
     private final LayerService service;
     private final GatewaySyncService gatewaySync;
+    private final CollectorService collector;
     private final ObjectMapper mapper;
 
-    LayerController(LayerService service, GatewaySyncService gatewaySync, ObjectMapper mapper) {
+    LayerController(LayerService service, GatewaySyncService gatewaySync, CollectorService collector, ObjectMapper mapper) {
         this.service = service;
         this.gatewaySync = gatewaySync;
+        this.collector = collector;
         this.mapper = mapper;
     }
 
@@ -137,6 +139,19 @@ class LayerController {
                            @RequestHeader(name = "X-QA-Client", required = false) String client) {
         requireDashboard(client);
         return service.publish(layer, request);
+    }
+
+    @GetMapping("/receipts")
+    List<QaTypes.Receipt> receipts(@PathVariable String layer) {
+        return service.receipts(layer);
+    }
+
+    @PostMapping("/collections")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    QaTypes.Receipt collect(@PathVariable String layer,
+                            @RequestHeader(name = "X-QA-Client", required = false) String client) {
+        requireDashboard(client);
+        return collector.start(layer);
     }
 
     @GetMapping("/sync-status")

@@ -13,3 +13,7 @@ spring:
   jackson:
     deserialization:
       fail-on-trailing-tokens: true
+qa:
+  collect:
+    url: ${QA_COLLECT_URL:}
+    api-key: ${QA_COLLECT_API_KEY:}

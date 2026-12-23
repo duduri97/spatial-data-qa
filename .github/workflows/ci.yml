@@ -41,6 +41,11 @@ jobs:
           QA_TEST_DB_URL: jdbc:postgresql://127.0.0.1:55432/spatial_qa_test
           QA_TEST_DB_PASSWORD: local-ci-only
         run: mvn -B -ntp verify
+      - name: Show how the collector compares with a simple one
+        working-directory: backend
+        run: |
+          { echo '```'; cat target/collector-comparison.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          printf '::notice title=collector-comparison::%s\n' "$(sed 's/%/%25/g' target/collector-comparison.txt | awk '{printf "%s%%0A", $0}')"
       - name: Test & build dashboard
         working-directory: frontend
         run: npm ci && npm test && npm run build
