@@ -93,6 +93,7 @@ test('records how far someone got in the world: which building, which story', as
     ['world_story_started', 'outage'], ['world_story_completed', 'outage'],
     ['world_try_started', 'rewind'], ['world_try_completed', 'stale'], ['world_try_started', 'resume'], ['world_try_completed', 'halt'], ['world_try_completed', 'split'],
     ['world_story_started', 'elijah'], ['world_story_completed', 'nehemiah'], ['world_story_completed', 'david'],
+    ['world_story_started', 'emmaus'], ['world_story_completed', 'shore'], ['world_story_completed', 'ruth'],
     ['world_guide_completed', 'tour'], ['world_guide_completed', 'story'],
     ['world_photo_saved', 'save'], ['world_photo_saved', 'share'], ['world_language_used', 'ko'], ['world_language_used', 'en'],
   ];

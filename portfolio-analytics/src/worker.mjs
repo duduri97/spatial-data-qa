@@ -24,6 +24,7 @@ const WORLD_TRIES = new Set([...WORLD_BUILDINGS, 'rewind', 'stale', 'resume', 'h
 const WORLD_STORIES = new Set([
   'creation', 'noah', 'sea', 'cana', 'bread', 'samaritan', 'sheep', 'home',
   'zacchaeus', 'water', 'jonah', 'sower', 'babel', 'joseph', 'star', 'elijah', 'nehemiah', 'david',
+  'emmaus', 'shore', 'ruth',
   // The stories through the five project buildings.
   'atlas', 'outage',
 ]);
