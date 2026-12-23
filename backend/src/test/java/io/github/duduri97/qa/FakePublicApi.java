@@ -40,6 +40,8 @@ public final class FakePublicApi implements AutoCloseable {
         REDIRECT,
         /** Reports two devices fewer than the other pages do. */
         COUNT_CHANGED,
+        /** Leaves out the first device of the page but still reports 500. */
+        ROW_MISSING,
         /** Sends the last device of the page before again. The number of rows still adds up. */
         ROW_REPEATED,
         ROW_WITHOUT_LOCATION
@@ -164,6 +166,9 @@ public final class FakePublicApi implements AutoCloseable {
         List<String> rows = new ArrayList<>();
         for (int number = (page - 1) * size + 1; number <= Math.min(page * size, DEVICES); number++) {
             boolean first = number == (page - 1) * size + 1;
+            if (fault == Fault.ROW_MISSING && first) {
+                continue;
+            }
             rows.add(device(fault == Fault.ROW_REPEATED && first ? number - 1 : number,
                     fault != Fault.ROW_WITHOUT_LOCATION || !first));
         }

@@ -82,6 +82,14 @@ class EquipmentApiClientTest {
     }
 
     @Test
+    void refusesTheResultWhenRowsAreMissing() {
+        api.fail(5, Fault.ROW_MISSING, 1);
+        CollectException ex = failure(client(FakePublicApi.KEY));
+        assertThat(ex.failure()).isEqualTo(QaTypes.Failure.BAD_DATA);
+        assertThat(ex).hasMessage("전체 500건 중 499건만 왔습니다.");
+    }
+
+    @Test
     void stopsAtTheDailyLimit() {
         api.fail(3, Fault.DAILY_LIMIT, 99);
         assertThat(failure(client(FakePublicApi.KEY)).failure()).isEqualTo(QaTypes.Failure.DAILY_LIMIT);
