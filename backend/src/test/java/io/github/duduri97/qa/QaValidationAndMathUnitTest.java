@@ -38,14 +38,7 @@ class QaValidationAndMathUnitTest {
         assertThat(distortion).isBetween(58.0, 60.0);
         assertThat(GeoJsonValidator.computeAreaDistortionPercent(0.0, 100.0)).isZero();
 
-        GatewaySyncService sync = new GatewaySyncService(null, new org.springframework.transaction.PlatformTransactionManager() {
-            @Override
-            public org.springframework.transaction.TransactionStatus getTransaction(org.springframework.transaction.TransactionDefinition definition) {
-                throw new UnsupportedOperationException();
-            }
-            @Override public void commit(org.springframework.transaction.TransactionStatus status) {}
-            @Override public void rollback(org.springframework.transaction.TransactionStatus status) {}
-        }, "");
+        GatewaySyncService sync = new GatewaySyncService(null, "");
         assertThatThrownBy(() -> sync.setGatewayBaseUrl("file:///etc/passwd"))
                 .isInstanceOf(IllegalArgumentException.class);
     }

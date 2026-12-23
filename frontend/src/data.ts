@@ -49,7 +49,7 @@ export interface RepairPreviewSummary {
 
 export interface GatewaySyncStatus {
   revision: number;
-  status: 'SYNCED' | 'SKIPPED_STANDALONE' | 'COMPENSATED_PENDING_RETRY';
+  status: 'PENDING' | 'SYNCED' | 'SKIPPED_STANDALONE' | 'COMPENSATED_PENDING_RETRY' | 'SUPERSEDED';
   attempts: number;
   lastError: string | null;
 }

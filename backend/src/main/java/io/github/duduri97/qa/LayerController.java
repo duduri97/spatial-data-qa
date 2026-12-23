@@ -29,10 +29,12 @@ import java.util.UUID;
 @RequestMapping("/api/v1/layers/{layer}")
 class LayerController {
     private final LayerService service;
+    private final GatewaySyncService gatewaySync;
     private final ObjectMapper mapper;
 
-    LayerController(LayerService service, ObjectMapper mapper) {
+    LayerController(LayerService service, GatewaySyncService gatewaySync, ObjectMapper mapper) {
         this.service = service;
+        this.gatewaySync = gatewaySync;
         this.mapper = mapper;
     }
 
@@ -146,7 +148,9 @@ class LayerController {
     QaTypes.SyncStatus retryGatewaySync(@PathVariable String layer,
                                         @RequestHeader(name = "X-QA-Client", required = false) String client) {
         requireDashboard(client);
-        return service.retryGatewaySync(layer);
+        // Called from here, not from LayerService, so that no transaction is open while the gateway answers.
+        QaTypes.Active current = service.active(layer);
+        return gatewaySync.send(layer, current.revision(), current.versionId());
     }
 
     private static void requireDashboard(String client) {

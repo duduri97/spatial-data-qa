@@ -5,7 +5,7 @@ import {
   RotateCcw, ScanLine, ShieldCheck, UploadCloud,
 } from 'lucide-react';
 import { dateLabel, DEMO, samples, versionLabel } from './data';
-import type { ValidationIssue, VersionDetail, VersionSummary } from './data';
+import type { GatewaySyncStatus, ValidationIssue, VersionDetail, VersionSummary } from './data';
 import { useDashboard } from './useDashboard';
 import { trackCoordinateResultCopy, trackPortfolioAction } from './portfolioAnalytics';
 import { GeoToolWorkbench } from './GeoToolWorkbench';
@@ -13,6 +13,13 @@ import { transformPoint, type SupportedCrs } from './crsTransform';
 import { DBar } from './DBar';
 const ZoneMap = lazy(() => import('./ZoneMap').then(({ ZoneMap }) => ({ default: ZoneMap })));
 
+const SYNC_LABEL: Record<GatewaySyncStatus['status'], string> = {
+  PENDING: '전송 대기',
+  SYNCED: '전송 완료',
+  SKIPPED_STANDALONE: '연결 안 함',
+  COMPENSATED_PENDING_RETRY: '실패, 다시 보낼 예정',
+  SUPERSEDED: '새 버전으로 대체'
+};
 const EMPTY_ISSUES: VersionDetail['issues'] = [];
 
 function VersionStatus({ status }: { status: VersionSummary['status'] }) {
@@ -264,7 +271,7 @@ export function App() {
                       </span>
                       <small>
                         고칠 수 있는 꼬인 도형: {repairPreview.repairedCount}건
-                        {latestSync ? ` · 게이트웨이 아웃박스: ${latestSync.status}` : ''}
+                        {latestSync ? ` · 게이트웨이 알림: ${SYNC_LABEL[latestSync.status]}` : ''}
                       </small>
                       {repairPreview.repairedCount > 0 && (
                         <button

@@ -39,6 +39,8 @@ class LayerFlowTest {
     private ObjectMapper json;
     @Autowired
     private GatewaySyncService gatewaySync;
+    @Autowired
+    private javax.sql.DataSource dataSource;
 
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry registry) {
@@ -206,8 +208,7 @@ class LayerFlowTest {
             JsonNode candidate = upload(sample("valid-v2")).expect(201);
             publish(candidate.path("versionId").asText(), current.path("revision").asLong(), "PUBLISH").expect(200);
 
-            JsonNode statuses = get("/sync-status");
-            assertThat(statuses.get(0).path("status").asText()).isEqualTo("COMPENSATED_PENDING_RETRY");
+            awaitSync("COMPENSATED_PENDING_RETRY");
 
             mockStatus.set(200);
             JsonNode retried = send(request("/sync-retry").POST(HttpRequest.BodyPublishers.noBody())).expect(200);
@@ -217,6 +218,85 @@ class LayerFlowTest {
             gatewaySync.setGatewayBaseUrl("");
             mockGw.stop(0);
         }
+    }
+
+    @Test
+    void publishesWithoutWaitingForASlowGatewayAndHoldsNoConnectionWhileSending() throws Exception {
+        CountDownLatch gatewayCalled = new CountDownLatch(1);
+        CountDownLatch gatewayMayAnswer = new CountDownLatch(1);
+        com.sun.net.httpserver.HttpServer slow = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        slow.createContext("/", exchange -> {
+            gatewayCalled.countDown();
+            try {
+                gatewayMayAnswer.await(5, TimeUnit.SECONDS);
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+            }
+            exchange.sendResponseHeaders(200, -1);
+            exchange.close();
+        });
+        slow.start();
+        try {
+            gatewaySync.setGatewayBaseUrl("http://127.0.0.1:" + slow.getAddress().getPort());
+            long revision = get("/active").path("revision").asLong();
+            JsonNode candidate = upload(sample("valid-v2")).expect(201);
+            publish(candidate.path("versionId").asText(), revision, "PUBLISH").expect(200);
+
+            // The publication is done and its notice is saved, although the gateway has not answered yet.
+            JsonNode notice = get("/sync-status").get(0);
+            assertThat(notice.path("revision").asLong()).isEqualTo(revision + 1);
+            assertThat(notice.path("status").asText()).isEqualTo("PENDING");
+
+            assertThat(gatewayCalled.await(5, TimeUnit.SECONDS)).isTrue();
+            var pool = dataSource.unwrap(com.zaxxer.hikari.HikariDataSource.class).getHikariPoolMXBean();
+            long giveUp = System.nanoTime() + TimeUnit.SECONDS.toNanos(1);
+            while (pool.getActiveConnections() > 0 && System.nanoTime() < giveUp) {
+                Thread.sleep(10);
+            }
+            assertThat(pool.getActiveConnections()).as("connections in use while the gateway is thinking").isZero();
+            assertThat(gatewayMayAnswer.getCount()).isEqualTo(1);
+
+            gatewayMayAnswer.countDown();
+            awaitSync("SYNCED");
+        } finally {
+            gatewayMayAnswer.countDown();
+            gatewaySync.setGatewayBaseUrl("");
+            slow.stop(0);
+        }
+    }
+
+    @Test
+    void resendsByItselfAndSkipsRevisionsThatWereReplaced() throws Exception {
+        java.util.concurrent.atomic.AtomicBoolean up = new java.util.concurrent.atomic.AtomicBoolean();
+        com.sun.net.httpserver.HttpServer gateway = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        gateway.createContext("/", exchange -> {
+            exchange.sendResponseHeaders(up.get() ? 200 : 503, -1);
+            exchange.close();
+        });
+        gateway.start();
+        try {
+            gatewaySync.setGatewayBaseUrl("http://127.0.0.1:" + gateway.getAddress().getPort());
+            for (int i = 0; i < 2; i++) {
+                long revision = get("/active").path("revision").asLong();
+                publish(upload(sample("valid-v2")).expect(201).path("versionId").asText(), revision, "PUBLISH").expect(200);
+                awaitSync("COMPENSATED_PENDING_RETRY");
+            }
+            up.set(true);
+            awaitSync("SYNCED");
+            assertThat(get("/sync-status").get(1).path("status").asText()).isEqualTo("SUPERSEDED");
+        } finally {
+            gatewaySync.setGatewayBaseUrl("");
+            gateway.stop(0);
+        }
+    }
+
+    private void awaitSync(String expected) throws Exception {
+        String status = "";
+        for (int i = 0; i < 150 && !expected.equals(status); i++) {
+            Thread.sleep(100);
+            status = get("/sync-status").get(0).path("status").asText();
+        }
+        assertThat(status).isEqualTo(expected);
     }
 
     private Reply concurrentPublish(CountDownLatch gate, JsonNode version, long revision) throws Exception {

@@ -2,41 +2,38 @@ package io.github.duduri97.qa;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.TransactionDefinition;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 
 /**
- * Outbox-backed downstream gateway cache invalidator & compensation service.
- * Executes outbound HTTP calls strictly AFTER DB commit (never holding JDBC connections during network I/O)
- * and persists compensation state in REQUIRES_NEW transactions so transient gateway outages can be retried safely.
+ * Tells the gateway to drop its cached layer after a publication.
+ * The notice is saved in the same transaction as the publication, so it cannot be lost. It is sent later, outside any
+ * transaction: Spring keeps the JDBC connection until after afterCommit callbacks, so sending there would hold it.
  */
 @Service
 class GatewaySyncService {
 
+    private static final String COLUMNS = "layer_code, revision, version_id, status, attempts, last_error, updated_at";
+
     private final JdbcClient jdbc;
-    private final TransactionTemplate requiresNewTx;
     private final HttpClient httpClient;
     private volatile String gatewayBaseUrl;
 
-    GatewaySyncService(
-            JdbcClient jdbc,
-            PlatformTransactionManager txManager,
-            @Value("${qa.gateway.base-url:}") String configuredBaseUrl) {
+    GatewaySyncService(JdbcClient jdbc, @Value("${qa.gateway.base-url:}") String configuredBaseUrl) {
         this.jdbc = jdbc;
-        this.requiresNewTx = new TransactionTemplate(txManager);
-        this.requiresNewTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(1))
                 .followRedirects(HttpClient.Redirect.NEVER)
@@ -58,97 +55,103 @@ class GatewaySyncService {
         this.gatewayBaseUrl = trimmed;
     }
 
-    QaTypes.SyncStatus syncAfterCommit(String layer, long revision, UUID versionId) {
+    /** Call inside the publishing transaction. */
+    void enqueue(String layer, long revision, UUID versionId) {
+        QaTypes.SyncState state = gatewayBaseUrl.isEmpty()
+                ? QaTypes.SyncState.SKIPPED_STANDALONE : QaTypes.SyncState.PENDING;
+        jdbc.sql("""
+                INSERT INTO gateway_sync_outbox (layer_code, revision, version_id, status)
+                VALUES (:layer, :revision, :versionId, :status)
+                """)
+                .param("layer", layer).param("revision", revision)
+                .param("versionId", versionId).param("status", state.name())
+                .update();
+    }
+
+    /** Sends the newest unsent notice of each layer. Waits 5 seconds longer after each failure, up to 5 minutes. */
+    @Scheduled(fixedDelay = 1_000)
+    void sendWaiting() {
+        if (gatewayBaseUrl.isEmpty()) {
+            return;
+        }
+        List<QaTypes.SyncStatus> waiting = jdbc.sql("""
+                SELECT %s FROM (
+                    SELECT DISTINCT ON (layer_code) * FROM gateway_sync_outbox ORDER BY layer_code, revision DESC
+                ) newest
+                WHERE status IN ('PENDING', 'COMPENSATED_PENDING_RETRY')
+                  AND updated_at <= now() - LEAST(attempts * 5, 300) * interval '1 second'
+                """.formatted(COLUMNS)).query(GatewaySyncService::status).list();
+        for (QaTypes.SyncStatus notice : waiting) {
+            send(notice.layerCode(), notice.revision(), notice.versionId());
+        }
+    }
+
+    /** Do not call inside a transaction: this waits for the gateway for up to 3 seconds. */
+    QaTypes.SyncStatus send(String layer, long revision, UUID versionId) {
         String base = this.gatewayBaseUrl;
         if (base.isEmpty()) {
-            return upsertOutbox(layer, revision, versionId, QaTypes.SyncState.SKIPPED_STANDALONE, null);
+            return record(layer, revision, versionId, QaTypes.SyncState.SKIPPED_STANDALONE, null);
         }
+        String error = post(base, layer, revision, versionId);
+        if (error != null) {
+            return record(layer, revision, versionId, QaTypes.SyncState.COMPENSATED_PENDING_RETRY, error);
+        }
+        QaTypes.SyncStatus sent = record(layer, revision, versionId, QaTypes.SyncState.SYNCED, null);
+        jdbc.sql("""
+                UPDATE gateway_sync_outbox SET status = 'SUPERSEDED', updated_at = now()
+                WHERE layer_code = :layer AND revision < :revision
+                  AND status IN ('PENDING', 'COMPENSATED_PENDING_RETRY')
+                """).param("layer", layer).param("revision", revision).update();
+        return sent;
+    }
 
+    List<QaTypes.SyncStatus> listSyncStatuses(String layer) {
+        return jdbc.sql("SELECT " + COLUMNS + " FROM gateway_sync_outbox WHERE layer_code = :layer ORDER BY revision DESC")
+                .param("layer", layer).query(GatewaySyncService::status).list();
+    }
+
+    /** Returns null when the gateway accepted the notice, otherwise the reason it did not. */
+    private String post(String base, String layer, long revision, UUID versionId) {
+        String payload = "{\"layer\":\"" + layer + "\",\"revision\":" + revision
+                + ",\"versionId\":\"" + versionId + "\"}";
         try {
-            String safeLayerPath = java.net.URLEncoder.encode(layer, StandardCharsets.UTF_8);
-            String payload = "{\"layer\":\"" + layer + "\",\"revision\":" + revision
-                    + ",\"versionId\":\"" + versionId + "\"}";
-            HttpRequest req = HttpRequest.newBuilder(
-                            URI.create(base + "/api/v1/layers/" + safeLayerPath + "/invalidate"))
+            HttpRequest request = HttpRequest.newBuilder(URI.create(base + "/api/v1/layers/"
+                            + URLEncoder.encode(layer, StandardCharsets.UTF_8) + "/invalidate"))
                     .timeout(Duration.ofSeconds(2))
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(payload, StandardCharsets.UTF_8))
                     .build();
-
-            HttpResponse<String> resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
-            if (resp.statusCode() >= 200 && resp.statusCode() < 300) {
-                return upsertOutbox(layer, revision, versionId, QaTypes.SyncState.SYNCED, null);
-            }
-            return upsertOutbox(
-                    layer,
-                    revision,
-                    versionId,
-                    QaTypes.SyncState.COMPENSATED_PENDING_RETRY,
-                    "Gateway HTTP " + resp.statusCode()
-            );
+            int code = httpClient.send(request, HttpResponse.BodyHandlers.discarding()).statusCode();
+            return code >= 200 && code < 300 ? null : "Gateway HTTP " + code;
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            return "Interrupted";
         } catch (Exception ex) {
-            String err = ex.getClass().getSimpleName() + ": " + (ex.getMessage() == null ? "io-error" : ex.getMessage());
-            if (err.length() > 180) {
-                err = err.substring(0, 180);
-            }
-            return upsertOutbox(layer, revision, versionId, QaTypes.SyncState.COMPENSATED_PENDING_RETRY, err);
+            String error = ex.getClass().getSimpleName() + ": " + (ex.getMessage() == null ? "io-error" : ex.getMessage());
+            return error.length() > 180 ? error.substring(0, 180) : error;
         }
     }
 
-    List<QaTypes.SyncStatus> listSyncStatuses(String layer) {
+    private QaTypes.SyncStatus record(
+            String layer, long revision, UUID versionId, QaTypes.SyncState state, String lastError) {
         return jdbc.sql("""
-                SELECT layer_code, revision, version_id, status, attempts, last_error, updated_at
-                FROM gateway_sync_outbox
-                WHERE layer_code = :layer
-                ORDER BY revision DESC
-                """)
-                .param("layer", layer)
-                .query((rs, row) -> new QaTypes.SyncStatus(
-                        rs.getString("layer_code"),
-                        rs.getLong("revision"),
-                        rs.getObject("version_id", UUID.class),
-                        QaTypes.SyncState.valueOf(rs.getString("status")),
-                        rs.getInt("attempts"),
-                        rs.getString("last_error"),
-                        rs.getObject("updated_at", OffsetDateTime.class)
-                ))
-                .list();
-    }
-
-    QaTypes.SyncStatus retryLatest(String layer, long activeRevision, UUID activeVersionId) {
-        return syncAfterCommit(layer, activeRevision, activeVersionId);
-    }
-
-    private QaTypes.SyncStatus upsertOutbox(
-            String layer,
-            long revision,
-            UUID versionId,
-            QaTypes.SyncState state,
-            String lastError) {
-        return requiresNewTx.execute(tx -> jdbc.sql("""
-                INSERT INTO gateway_sync_outbox (layer_code, revision, version_id, status, attempts, last_error, updated_at)
-                VALUES (:layer, :revision, :versionId, :status, 1, :lastError, now())
+                INSERT INTO gateway_sync_outbox (layer_code, revision, version_id, status, attempts, last_error)
+                VALUES (:layer, :revision, :versionId, :status, 1, :lastError)
                 ON CONFLICT (layer_code, revision) DO UPDATE
                 SET status = EXCLUDED.status,
                     attempts = gateway_sync_outbox.attempts + 1,
                     last_error = EXCLUDED.last_error,
                     updated_at = now()
-                RETURNING layer_code, revision, version_id, status, attempts, last_error, updated_at
-                """)
-                .param("layer", layer)
-                .param("revision", revision)
-                .param("versionId", versionId)
-                .param("status", state.name())
-                .param("lastError", lastError)
-                .query((rs, row) -> new QaTypes.SyncStatus(
-                        rs.getString("layer_code"),
-                        rs.getLong("revision"),
-                        rs.getObject("version_id", UUID.class),
-                        QaTypes.SyncState.valueOf(rs.getString("status")),
-                        rs.getInt("attempts"),
-                        rs.getString("last_error"),
-                        rs.getObject("updated_at", OffsetDateTime.class)
-                ))
-                .single());
+                RETURNING %s
+                """.formatted(COLUMNS))
+                .param("layer", layer).param("revision", revision).param("versionId", versionId)
+                .param("status", state.name()).param("lastError", lastError)
+                .query(GatewaySyncService::status).single();
+    }
+
+    private static QaTypes.SyncStatus status(ResultSet rs, int row) throws SQLException {
+        return new QaTypes.SyncStatus(rs.getString("layer_code"), rs.getLong("revision"),
+                rs.getObject("version_id", UUID.class), QaTypes.SyncState.valueOf(rs.getString("status")),
+                rs.getInt("attempts"), rs.getString("last_error"), rs.getObject("updated_at", OffsetDateTime.class));
     }
 }

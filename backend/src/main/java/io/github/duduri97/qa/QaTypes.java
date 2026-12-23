@@ -11,7 +11,7 @@ final class QaTypes {
 
     enum Status { PASSED, FAILED }
     enum Action { PUBLISH, ROLLBACK }
-    enum SyncState { SYNCED, SKIPPED_STANDALONE, COMPENSATED_PENDING_RETRY }
+    enum SyncState { PENDING, SYNCED, SKIPPED_STANDALONE, COMPENSATED_PENDING_RETRY, SUPERSEDED }
 
     record Issue(int featureIndex, String featureId, String code, String message, List<Double> location) {}
     record Validation(int featureCount, JsonNode geojson, List<Issue> issues) {}
