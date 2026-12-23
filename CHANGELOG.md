@@ -2,6 +2,12 @@
 
 All notable changes to `spatial-data-qa` will be documented in this file.
 
+## [Unreleased]
+
+### Fixed
+- **Gateway notice** no longer holds a JDBC connection while waiting for the gateway, and is saved in the same transaction as the publication so a crash cannot lose it (`V3__gateway_sync_pending.sql`). Failed notices are sent again automatically.
+- Docs: the start command sets `QA_DB_PASSWORD`, and one-click repair creates a new version rather than publishing it.
+
 ## [1.7.0] - 2026-12-02
 
 ### Added
