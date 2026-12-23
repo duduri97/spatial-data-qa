@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Activity, Database, History, Layers3, MapPin, ScanLine } from 'lucide-react';
-import { filterDatasets, KIND_LABEL, mainTopic, ROLE_LABEL } from './catalog';
+import { Activity, Database, History, Inbox, Layers3, MapPin, ScanLine } from 'lucide-react';
+import { filterDatasets, FRESHNESS_LABEL, KIND_LABEL, mainTopic, ROLE_LABEL } from './catalog';
 import type { Dataset, Role } from './catalog';
 import { DEMO } from './data';
 
@@ -40,7 +40,12 @@ export function DatasetSidebar({ datasets, selected, onSelect }: Props) {
             {visible.flatMap((dataset) => dataset.layers.map((layer) => (
               <li key={layer.code}>
                 <button type="button" className="catalog-item" aria-pressed={layer.code === selected} onClick={() => onSelect(layer.code)}>
-                  <strong>{layer.name}</strong>
+                  <strong>
+                    {layer.name}
+                    {(layer.freshness === 'LATE' || layer.freshness === 'NEVER') && (
+                      <span className="late-tag">{FRESHNESS_LABEL[layer.freshness]}</span>
+                    )}
+                  </strong>
                   <small>
                     {mainTopic(dataset) ?? '주제 없음'} · {KIND_LABEL[layer.geometryKind]}
                     <span className={`role-tag ${(dataset.role ?? 'none').toLowerCase()}`}>
@@ -56,6 +61,7 @@ export function DatasetSidebar({ datasets, selected, onSelect }: Props) {
       <nav className="navigation" aria-label="섹션">
         <a href="#overview"><Activity size={17} />레이어 개요</a>
         <a href="#review"><ScanLine size={17} />검증 결과</a>
+        <a href="#receipts"><Inbox size={17} />받은 이력</a>
         <a href="#versions"><History size={17} />버전 및 배포 이력</a>
         <a href="#crs-tools"><MapPin size={17} />좌표 변환 · API 도구</a>
       </nav>

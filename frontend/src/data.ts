@@ -60,6 +60,19 @@ export interface GatewaySyncStatus {
   lastError: string | null;
 }
 
+export interface Receipt {
+  id: string;
+  source: 'UPLOAD' | 'COLLECT';
+  status: 'RUNNING' | 'STORED' | 'UNCHANGED' | 'FAILED';
+  startedAt: string;
+  finishedAt: string | null;
+  rowCount: number | null;
+  duplicateRows: number;
+  retries: number;
+  message: string | null;
+  versionId: string | null;
+}
+
 export interface VersionDeltaSummary {
   baseVersionId: string;
   targetVersionId: string;
@@ -111,6 +124,8 @@ export function layerApi(layer: string) {
       ),
     events: () => request<PublicationEvent[]>('/publications'),
     syncStatuses: () => request<GatewaySyncStatus[]>('/sync-status'),
+    receipts: () => request<Receipt[]>('/receipts'),
+    collect: () => request<Receipt>('/collections', { method: 'POST', headers: { 'X-QA-Client': 'dashboard' } }),
     upload: (file: File) => {
       const data = new FormData();
       data.append('file', file);
@@ -196,6 +211,7 @@ function demoIssues(collection: FeatureCollection, layer: LayerSummary): Validat
   return gradeIssues(issues, layer.rules, collection.features.length);
 }
 
+/** The read-only demo shows the state at noon on December 23, 2026 in Korea. */
 export const demoDatasets: Dataset[] = [
   {
     code: 'safety-zones', name: '설비 안전구역', topic: { name: '안전구역', parentName: '안전' },
@@ -207,6 +223,7 @@ export const demoDatasets: Dataset[] = [
         { code: 'POLYGON_OVERLAP', allowedPercent: 0 },
         { code: 'REQUIRED_NAME', allowedPercent: 0 },
       ],
+      lastReceivedAt: '2026-11-26T02:30:00Z', freshness: 'ON_TIME', collectable: false,
     }],
   },
   {
@@ -215,6 +232,7 @@ export const demoDatasets: Dataset[] = [
     layers: [{
       code: 'equipment-points', name: '설비 위치', geometryKind: 'POINT',
       rules: [{ code: 'DUPLICATE_LOCATION', allowedPercent: 0 }, { code: 'REQUIRED_NAME', allowedPercent: 0 }],
+      lastReceivedAt: '2026-12-23T02:10:00Z', freshness: 'ON_TIME', collectable: true,
     }],
   },
   {
@@ -223,6 +241,7 @@ export const demoDatasets: Dataset[] = [
     layers: [{
       code: 'underground-pipe-lines', name: '지하 관로', geometryKind: 'LINE',
       rules: [{ code: 'ZERO_LENGTH_LINE', allowedPercent: 10 }, { code: 'REQUIRED_NAME', allowedPercent: 20 }],
+      lastReceivedAt: '2026-11-10T02:00:00Z', freshness: 'LATE', collectable: false,
     }],
   },
 ];
@@ -243,16 +262,30 @@ export interface DemoLayer {
   active: ActiveSnapshot;
   events: PublicationEvent[];
   syncStatuses: GatewaySyncStatus[];
+  receipts: Receipt[];
 }
 
+function demoReceipt(receipt: Pick<Receipt, 'source' | 'status' | 'startedAt'> & Partial<Receipt>): Receipt {
+  return {
+    id: receipt.startedAt, finishedAt: receipt.startedAt, rowCount: null, duplicateRows: 0, retries: 0,
+    message: null, versionId: null, ...receipt,
+  };
+}
+
+const uploaded = ({ versionId, createdAt, featureCount }: VersionDetail) =>
+  demoReceipt({ source: 'UPLOAD', status: 'STORED', startedAt: createdAt, rowCount: featureCount, versionId });
+
 /** The last sample is the published one. */
-function demoLayer(samples: VersionDetail[], sync: GatewaySyncStatus['status']): DemoLayer {
+function demoLayer(
+  samples: VersionDetail[], sync: GatewaySyncStatus['status'], receipts: Receipt[] = samples.map(uploaded),
+): DemoLayer {
   const published = samples[samples.length - 1];
   return {
     samples,
     active: { versionId: published.versionId, revision: 1, geojson: published.geojson! },
     events: [{ action: 'PUBLISH', versionId: published.versionId, previousVersionId: null, revision: 1, createdAt: published.createdAt }],
     syncStatuses: [{ revision: 1, status: sync, attempts: sync === 'SYNCED' ? 1 : 0, lastError: null }],
+    receipts,
   };
 }
 
@@ -262,14 +295,21 @@ export const samples: VersionDetail[] = [
   demoVersion(SEED_ID, '2026-11-26T02:00:00Z', seed, zoneLayer),
 ];
 
+const equipmentReviewed = demoVersion('검토본', '2026-12-23T02:10:00Z', equipmentReview, equipmentLayer);
+const equipmentCollected = demoVersion(SEED_PREFIX + '000000000002', '2026-12-22T19:11:00Z', equipment, equipmentLayer);
+
 export const demoLayers: Record<string, DemoLayer> = {
   [zoneLayer.code]: demoLayer(samples, 'SYNCED'),
-  [equipmentLayer.code]: demoLayer([
-    demoVersion('검토본', '2026-12-23T02:10:00Z', equipmentReview, equipmentLayer),
-    demoVersion(SEED_PREFIX + '000000000002', '2026-12-23T02:00:00Z', equipment, equipmentLayer),
-  ], 'SKIPPED_STANDALONE'),
+  [equipmentLayer.code]: demoLayer([equipmentReviewed, equipmentCollected], 'SKIPPED_STANDALONE', [
+    uploaded(equipmentReviewed),
+    { ...uploaded(equipmentCollected), source: 'COLLECT', retries: 1 },
+    demoReceipt({
+      source: 'COLLECT', status: 'FAILED', startedAt: '2026-12-22T19:00:00Z',
+      message: `전체 ${equipmentCollected.featureCount}건 중 ${equipmentCollected.featureCount - 2}건만 왔습니다.`,
+    }),
+  ]),
   [pipeLayer.code]: demoLayer([
-    demoVersion(SEED_PREFIX + '000000000003', '2026-12-23T02:00:00Z', pipes, pipeLayer),
+    demoVersion(SEED_PREFIX + '000000000003', '2026-11-10T02:00:00Z', pipes, pipeLayer),
   ], 'SKIPPED_STANDALONE'),
 };
 

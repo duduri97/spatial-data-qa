@@ -2,6 +2,7 @@ export type GeometryKind = 'POINT' | 'LINE' | 'POLYGON';
 export type Role = 'REFERENCE' | 'SUPPORTING' | 'DERIVED';
 export type Cadence = 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'ON_DEMAND';
 export type Severity = 'BLOCK' | 'WARN';
+export type Freshness = 'ON_TIME' | 'LATE' | 'NEVER' | 'NOT_TRACKED';
 
 /** Up to allowedPercent of the features may have the problem. 0 means one is enough to block. */
 export interface CheckRule {
@@ -14,6 +15,10 @@ export interface LayerSummary {
   name: string;
   geometryKind: GeometryKind;
   rules: CheckRule[];
+  lastReceivedAt: string | null;
+  freshness: Freshness;
+  /** The server knows where to collect this layer from. */
+  collectable: boolean;
 }
 
 export interface Dataset {
@@ -30,6 +35,9 @@ export interface Dataset {
 export const KIND_LABEL: Record<GeometryKind, string> = { POINT: '점', LINE: '선', POLYGON: '면' };
 export const ROLE_LABEL: Record<Role, string> = { REFERENCE: '기준', SUPPORTING: '참고', DERIVED: '계산 결과' };
 export const CADENCE_LABEL: Record<Cadence, string> = { DAILY: '매일', WEEKLY: '매주', MONTHLY: '매월', ON_DEMAND: '수시' };
+export const FRESHNESS_LABEL: Record<Freshness, string> = {
+  ON_TIME: '제때 받음', LATE: '늦음', NEVER: '받은 적 없음', NOT_TRACKED: '정해진 때 없음',
+};
 export const CHECK_LABEL: Record<string, string> = {
   INVALID_FEATURE: '형식 오류',
   INVALID_COORDINATES: '좌표 오류',

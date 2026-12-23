@@ -4,12 +4,13 @@ import {
   FileCheck2, FileWarning, History, Layers3, LoaderCircle, MapPin, RefreshCw,
   RotateCcw, ScanLine, ShieldCheck, TriangleAlert, UploadCloud,
 } from 'lucide-react';
-import { CADENCE_LABEL, checkLabel, KIND_LABEL, mainTopic, ROLE_LABEL } from './catalog';
+import { CADENCE_LABEL, checkLabel, FRESHNESS_LABEL, KIND_LABEL, mainTopic, ROLE_LABEL } from './catalog';
 import type { Dataset, LayerSummary } from './catalog';
 import { dateLabel, DEMO, demoDatasets, demoStart, fetchDatasets, versionLabel } from './data';
 import type { GatewaySyncStatus, ValidationIssue, VersionDetail, VersionSummary } from './data';
 import { errorMessage, useDashboard } from './useDashboard';
 import { DatasetSidebar } from './DatasetSidebar';
+import { ReceiptPanel } from './ReceiptPanel';
 import { trackCoordinateResultCopy, trackPortfolioAction } from './portfolioAnalytics';
 import { GeoToolWorkbench } from './GeoToolWorkbench';
 import { transformPoint, type SupportedCrs } from './crsTransform';
@@ -68,6 +69,7 @@ function DatasetFacts({ dataset, layer }: { dataset: Dataset; layer: LayerSummar
     ['받는 방식', dataset.changeMode && '전체 교체'],
     ['주기', dataset.cadence && CADENCE_LABEL[dataset.cadence]],
     ['역할', dataset.role && ROLE_LABEL[dataset.role]],
+    ['마지막으로 받음', [layer.lastReceivedAt && dateLabel(layer.lastReceivedAt), FRESHNESS_LABEL[layer.freshness]].filter(Boolean).join(' · ')],
   ];
   return (
     <div className="dataset-facts">
@@ -105,6 +107,10 @@ export function App() {
     return () => { obsolete = true; };
   }, [attempt]);
 
+  function refreshDatasets() {
+    if (!DEMO) void fetchDatasets().then(setDatasets).catch(() => undefined);
+  }
+
   const dataset = datasets.find(({ layers }) => layers.some(({ code }) => code === selected));
   const layer = dataset?.layers.find(({ code }) => code === selected);
 
@@ -114,7 +120,7 @@ export function App() {
       <DBar current="qa" title="공간데이터 QA" repo="spatial-data-qa" />
       <div className="shell">
         <DatasetSidebar datasets={datasets} selected={selected} onSelect={setSelected} />
-        {dataset && layer ? <LayerWorkspace key={layer.code} dataset={dataset} layer={layer} /> : (
+        {dataset && layer ? <LayerWorkspace key={layer.code} dataset={dataset} layer={layer} onReceived={refreshDatasets} /> : (
           <main className="main-content" id="main-content">
             <div className="content" aria-live="polite">
               {error ? (
@@ -130,8 +136,8 @@ export function App() {
   );
 }
 
-function LayerWorkspace({ dataset, layer }: { dataset: Dataset; layer: LayerSummary }) {
-  const state = useDashboard(layer, dataset.classified);
+function LayerWorkspace({ dataset, layer, onReceived }: { dataset: Dataset; layer: LayerSummary; onReceived: () => void }) {
+  const state = useDashboard(layer, dataset.classified, onReceived);
   const { active, versions, events, syncStatuses, review, repairPreview, versionDelta, selectedIssueIndex, loading, detailLoading, busy, notice } = state;
   const latestSync = syncStatuses[0] ?? null;
   const issues = review?.issues ?? EMPTY_ISSUES;
@@ -371,6 +377,9 @@ function LayerWorkspace({ dataset, layer }: { dataset: Dataset; layer: LayerSumm
               )}
             </div>
           </section>
+
+          <ReceiptPanel layer={layer} receipts={state.receipts} loading={loading} collecting={busy === 'collect'}
+            disabled={loading || !!busy} onCollect={() => { void state.collect(); }} />
 
           <section className="ledger" id="versions" aria-label="버전 및 배포 이력">
             <div className="panel">

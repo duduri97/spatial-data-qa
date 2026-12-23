@@ -23,11 +23,23 @@ services:
       QA_BIND_ADDRESS: 0.0.0.0
       QA_DB_URL: jdbc:postgresql://postgis:5432/spatial_qa
       QA_DB_PASSWORD: ${QA_DB_PASSWORD:?Set QA_DB_PASSWORD for the local demo}
+      QA_COLLECT_URL: http://fake-api:8090/equipment
+      QA_COLLECT_API_KEY: fake+key/for=tests
     ports:
       - "127.0.0.1:8082:8082"
     depends_on:
       postgis:
         condition: service_healthy
+
+  # Stands in for a public data API. Make it fail with, for example:
+  # curl "http://localhost:8090/control?page=5&fault=NO_BODY&times=1"
+  fake-api:
+    image: eclipse-temurin:21-jdk
+    command: ["java", "/app/FakePublicApi.java", "8090"]
+    volumes:
+      - ./backend/src/test/java/io/github/duduri97/qa/FakePublicApi.java:/app/FakePublicApi.java:ro
+    ports:
+      - "127.0.0.1:8090:8090"
 
   dashboard:
     build:

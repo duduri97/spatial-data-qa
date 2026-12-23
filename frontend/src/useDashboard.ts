@@ -15,30 +15,35 @@ import type {
   GatewaySyncStatus,
   PublicationAction,
   PublicationEvent,
+  Receipt,
   RepairPreviewSummary,
   VersionDeltaSummary,
   VersionDetail,
   VersionSummary,
 } from './data';
 import type { LayerSummary } from './catalog';
+import { collectOutcome, type Outcome } from './receipts';
 
 interface Dashboard {
   active: ActiveSnapshot | null;
   versions: VersionSummary[];
   events: PublicationEvent[];
   syncStatuses: GatewaySyncStatus[];
+  receipts: Receipt[];
 }
 
-type Notice = { tone: 'success' | 'error' | 'warning'; text: string };
+const COLLECT_CHECK_MS = 1_000;
+/** The server gives up on a run after two minutes. */
+const COLLECT_CHECKS = 130;
 
-const empty: Dashboard = { active: null, versions: [], events: [], syncStatuses: [] };
+const empty: Dashboard = { active: null, versions: [], events: [], syncStatuses: [], receipts: [] };
 function example(layer: string): Dashboard {
-  const { active, samples, events, syncStatuses } = demoLayers[layer];
-  return { active, versions: samples, events, syncStatuses };
+  const { active, samples, events, syncStatuses, receipts } = demoLayers[layer];
+  return { active, versions: samples, events, syncStatuses, receipts };
 }
 
 async function readDashboard(api: ReturnType<typeof layerApi>): Promise<Dashboard> {
-  const [active, versions, events, syncStatuses] = await Promise.all([
+  const [active, versions, events, syncStatuses, receipts] = await Promise.all([
     // A layer without a published version is not an error.
     api.active().catch((error: unknown) => {
       if (error instanceof ApiError && error.status === 404) return null;
@@ -47,8 +52,9 @@ async function readDashboard(api: ReturnType<typeof layerApi>): Promise<Dashboar
     api.versions(),
     api.events(),
     api.syncStatuses().catch(() => []),
+    api.receipts().catch(() => []),
   ]);
-  return { active, versions, events, syncStatuses };
+  return { active, versions, events, syncStatuses, receipts };
 }
 
 export function errorMessage(error: unknown): string {
@@ -62,7 +68,8 @@ function resolveDemoDelta(layer: string, detail: VersionDetail): VersionDeltaSum
   return computeDemoVersionDelta(base, detail);
 }
 
-export function useDashboard({ code: layer, geometryKind }: LayerSummary, classified: boolean) {
+/** @param onReceived called when new data may have arrived, so the dataset list can show it is no longer late */
+export function useDashboard({ code: layer, geometryKind }: LayerSummary, classified: boolean, onReceived: () => void) {
   const [api] = useState(() => layerApi(layer));
   const repairable = geometryKind === 'POLYGON';
   const [dashboard, setDashboard] = useState<Dashboard>(DEMO ? () => example(layer) : empty);
@@ -76,10 +83,16 @@ export function useDashboard({ code: layer, geometryKind }: LayerSummary, classi
   const [selectedIssueIndex, setSelectedIssueIndex] = useState<number | null>(null);
   const [loading, setLoading] = useState(!DEMO);
   const [detailLoading, setDetailLoading] = useState(false);
-  const [busy, setBusy] = useState<'upload' | 'publication' | 'repair' | null>(null);
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const [busy, setBusy] = useState<'upload' | 'publication' | 'repair' | 'collect' | null>(null);
+  const [notice, setNotice] = useState<Outcome | null>(null);
   const detailRequest = useRef(0);
   const locked = useRef(false);
+  const shown = useRef(true);
+
+  useEffect(() => {
+    shown.current = true;
+    return () => { shown.current = false; };
+  }, []);
 
   useEffect(() => {
     if (DEMO) return;
@@ -106,6 +119,7 @@ export function useDashboard({ code: layer, geometryKind }: LayerSummary, classi
     setLoading(true);
     try {
       setDashboard(await readDashboard(api));
+      onReceived();
       setNotice(null);
     } catch (error: unknown) {
       setNotice({ tone: 'error', text: errorMessage(error) });
@@ -161,6 +175,8 @@ export function useDashboard({ code: layer, geometryKind }: LayerSummary, classi
         ...previous,
         versions: [uploaded, ...previous.versions.filter(({ versionId }) => versionId !== uploaded.versionId)],
       }));
+      void api.receipts().then((receipts) => setDashboard((previous) => ({ ...previous, receipts }))).catch(() => undefined);
+      onReceived();
       setReview(uploaded);
       const repair = repairable ? await api.repairPreview(uploaded.versionId).catch(() => null) : null;
       const delta = await api.versionDelta(uploaded.versionId).catch(() => null);
@@ -177,6 +193,34 @@ export function useDashboard({ code: layer, geometryKind }: LayerSummary, classi
       setBusy(null);
       locked.current = false;
     }
+  }
+
+  /** The server answers at once and goes on reading, so this asks for the receipt until the run has ended. */
+  async function collect() {
+    if (DEMO || loading || locked.current) return;
+    locked.current = true;
+    setBusy('collect');
+    setNotice(null);
+    let run: Receipt | null = null;
+    let problem: Outcome | null = null;
+    try {
+      const started = await api.collect();
+      run = started;
+      for (let check = 0; run.status === 'RUNNING' && check < COLLECT_CHECKS && shown.current; check++) {
+        await new Promise((resolve) => { window.setTimeout(resolve, COLLECT_CHECK_MS); });
+        run = (await api.receipts()).find(({ id }) => id === started.id) ?? run;
+      }
+      if (shown.current) setDashboard(await readDashboard(api));
+      onReceived();
+    } catch (error: unknown) {
+      problem = { tone: 'error', text: errorMessage(error) };
+    } finally {
+      setBusy(null);
+      locked.current = false;
+    }
+    if (!shown.current) return;
+    if (run?.status === 'STORED' && run.versionId) await loadVersion(run.versionId);
+    setNotice(problem ?? (run && collectOutcome(run)));
   }
 
   async function publish() {
@@ -259,6 +303,7 @@ export function useDashboard({ code: layer, geometryKind }: LayerSummary, classi
     versions,
     events,
     syncStatuses: dashboard.syncStatuses,
+    receipts: dashboard.receipts,
     review,
     repairPreview,
     versionDelta,
@@ -274,6 +319,7 @@ export function useDashboard({ code: layer, geometryKind }: LayerSummary, classi
     refresh,
     loadVersion,
     upload,
+    collect,
     promoteRepaired,
     publish,
   };
