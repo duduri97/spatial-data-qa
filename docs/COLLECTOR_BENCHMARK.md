@@ -17,21 +17,21 @@
 
 | 실행 | 단순한 방식 | 지금 방식 |
 | --- | --- | --- |
-| [1](https://github.com/duduri97/spatial-data-qa/actions/runs/51308319188) | 2438, 2413, 2411 | 91, 31, 29 |
-| [2](https://github.com/duduri97/spatial-data-qa/actions/runs/51308893589) | 2557, 2483, 2502 | 100, 56, 60 |
-| [3](https://github.com/duduri97/spatial-data-qa/actions/runs/51308892983) | 2442, 2417, 2418 | 52, 28, 45 |
+| [1](https://github.com/duduri97/spatial-data-qa/actions/runs/51314048861) | 2432, 2408, 2414 | 54, 50, 35 |
+| [2](https://github.com/duduri97/spatial-data-qa/actions/runs/51314879764) | 2544, 2450, 2466 | 97, 39, 35 |
+| [3](https://github.com/duduri97/spatial-data-qa/actions/runs/51314880757) | 2508, 2425, 2428 | 69, 29, 26 |
 
 단순한 방식은 기다리는 시간까지 연결을 잡고 있어, API가 느려질수록 길어집니다. 지금 방식은 다 받은 뒤 저장할 때만 연결을 씁니다. 전체 시간이 빨라진 것은 아닙니다.
 
 ## 서버 두 대
 
-실제 서버 프로세스 두 개를 한 DB에 붙였습니다([실행 결과](https://github.com/duduri97/spatial-data-qa/actions/runs/51308894037)).
+실제 서버 프로세스 두 개를 한 DB에 붙였습니다([실행 결과](https://github.com/duduri97/spatial-data-qa/actions/runs/51314880675)).
 
 | 상황 | 결과 |
 | --- | --- |
 | 둘 다 5초마다 받을 때인지 확인, 한 번 받는 데 6초 걸리게 함 | 한 번만 받음, API 호출 10번 |
 | 양쪽에 동시에 "지금 받기", 5번 | 매번 한쪽은 `202`, 다른 쪽은 `409`. 호출은 매번 10번 |
-| 받는 중에 한쪽을 강제 종료 | 39초 뒤 "중단됨"으로 닫히고 다른 서버가 다시 받음 |
+| 받는 중에 한쪽을 강제 종료 | 41초 뒤 "중단됨"으로 닫히고 다른 서버가 다시 받음 |
 
 마지막 줄은 확인을 빨리 끝내려고 제한 시간을 10초로 줄인 값입니다. 기본 설정은 90초이고, 여기에 30초를 더한 2분 뒤에 닫습니다.
 
