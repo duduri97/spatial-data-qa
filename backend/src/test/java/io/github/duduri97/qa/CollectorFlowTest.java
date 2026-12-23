@@ -2,6 +2,7 @@ package io.github.duduri97.qa;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sun.net.httpserver.HttpServer;
 import com.zaxxer.hikari.HikariDataSource;
 import io.github.duduri97.qa.FakePublicApi.Fault;
 import org.junit.jupiter.api.AfterAll;
@@ -16,19 +17,23 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.scheduling.TaskScheduler;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 import javax.sql.DataSource;
 import java.io.IOException;
+import java.net.InetSocketAddress;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -36,6 +41,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -55,6 +61,10 @@ class CollectorFlowTest {
     private CollectorService collector;
     @Autowired
     private EquipmentApiClient client;
+    @Autowired
+    private GatewaySyncService gatewaySync;
+    @Autowired
+    private TaskScheduler scheduler;
     @Autowired
     private LayerService layers;
     @Autowired
@@ -180,6 +190,39 @@ class CollectorFlowTest {
             Thread.sleep(5);
         }
         assertThat(connections).as("connections in use while pages were being read").hasSizeGreaterThan(50).containsOnly(0);
+        assertThat(awaitEnd().status()).isEqualTo(QaTypes.ReceiptStatus.STORED);
+    }
+
+    /** Runs the collecting job on the one thread that also sends the notices, as the real schedule does. */
+    @Test
+    void doesNotDelayTheNoticeOfAPublication() throws Exception {
+        CountDownLatch notified = new CountDownLatch(1);
+        HttpServer gateway = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        gateway.createContext("/", exchange -> {
+            exchange.sendResponseHeaders(200, -1);
+            exchange.close();
+            notified.countDown();
+        });
+        gateway.start();
+        try {
+            gatewaySync.setGatewayBaseUrl("http://127.0.0.1:" + gateway.getAddress().getPort());
+            QaTypes.Active active = layers.active(QaTypes.DEMO_LAYER);
+            UUID version = layers.upload(QaTypes.DEMO_LAYER,
+                    new ClassPathResource("samples/valid-v2.geojson").getInputStream()).versionId();
+
+            api.delay(800); // eight seconds for ten pages
+            scheduler.schedule(collector::collectIfDue, Instant.now());
+            while (api.calls() == 0) {
+                Thread.sleep(5);
+            }
+            layers.publish(QaTypes.DEMO_LAYER,
+                    new QaTypes.PublicationRequest(version, active.revision(), QaTypes.Action.PUBLISH));
+            assertThat(notified.await(4, TimeUnit.SECONDS)).as("the gateway heard of the publication").isTrue();
+            assertThat(api.calls()).as("pages asked for so far").isLessThan(10);
+        } finally {
+            gatewaySync.setGatewayBaseUrl("");
+            gateway.stop(0);
+        }
         assertThat(awaitEnd().status()).isEqualTo(QaTypes.ReceiptStatus.STORED);
     }
 
