@@ -11,13 +11,12 @@
 ## 흐름
 
 ```mermaid
-flowchart LR
+flowchart TB
     U[GeoJSON 올리기] --> C[PostGIS로 검사]
-    C -->|문제 있음| F[도형 고치기] -->|새 버전| C
+    C -->|문제 있음| F[도형 고치기]
+    F -->|새 버전| C
     C -->|통과| P[배포 · 되돌리기]
-    P --> N[알림 기록] -.->|저장이 끝난 뒤| G[공간 OpenAPI 캐시 비우기]
-    G ~~~ pad["&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"]
-    style pad fill:none,stroke:none
+    P -.->|알림을 저장해 두고 따로 전송| G[공간 OpenAPI 캐시 비우기]
 ```
 
 ## 할 수 있는 것
