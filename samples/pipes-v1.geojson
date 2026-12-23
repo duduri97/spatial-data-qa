@@ -1,0 +1,15 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {"type": "Feature", "id": "pipe-01", "properties": {"name": "간선 1"}, "geometry": {"type": "LineString", "coordinates": [[126.974, 37.565], [126.9775, 37.5652], [126.979, 37.564]]}},
+    {"type": "Feature", "id": "pipe-02", "properties": {"name": "간선 2"}, "geometry": {"type": "LineString", "coordinates": [[126.979, 37.564], [126.9825, 37.5642]]}},
+    {"type": "Feature", "id": "pipe-03", "properties": {"name": "지선 1"}, "geometry": {"type": "LineString", "coordinates": [[126.9755, 37.5651], [126.9755, 37.5665]]}},
+    {"type": "Feature", "id": "pipe-04", "properties": {"name": "지선 2"}, "geometry": {"type": "LineString", "coordinates": [[126.9762, 37.56515], [126.9762, 37.5672]]}},
+    {"type": "Feature", "id": "pipe-05", "properties": {"name": "지선 3"}, "geometry": {"type": "LineString", "coordinates": [[126.9767, 37.56517], [126.9767, 37.5677]]}},
+    {"type": "Feature", "id": "pipe-06", "properties": {}, "geometry": {"type": "LineString", "coordinates": [[126.9795, 37.56403], [126.9795, 37.5625]]}},
+    {"type": "Feature", "id": "pipe-07", "properties": {"name": "지선 5"}, "geometry": {"type": "LineString", "coordinates": [[126.9803, 37.56408], [126.9803, 37.5631]]}},
+    {"type": "Feature", "id": "pipe-08", "properties": {"name": "지선 6"}, "geometry": {"type": "LineString", "coordinates": [[126.9812, 37.56413], [126.9812, 37.5636]]}},
+    {"type": "Feature", "id": "pipe-09", "properties": {"name": "점검 구간"}, "geometry": {"type": "LineString", "coordinates": [[126.9816, 37.5624], [126.9816, 37.5624]]}},
+    {"type": "Feature", "id": "pipe-10", "properties": {"name": "지선 7"}, "geometry": {"type": "LineString", "coordinates": [[126.974, 37.565], [126.974, 37.5676], [126.9758, 37.5676]]}}
+  ]
+}

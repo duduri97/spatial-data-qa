@@ -15,17 +15,17 @@ class QaValidationAndMathUnitTest {
         var unclosed = mapper.readTree("""
                 {"type":"Polygon","coordinates":[[[126.97,37.56],[126.98,37.56],[126.98,37.57],[126.97,37.57]]]}
                 """);
-        assertThat(GeoJsonValidator.geometryIssue(unclosed)).contains("시작점과 끝점");
+        assertThat(GeoJsonValidator.geometryIssue(unclosed, QaTypes.GeometryKind.POLYGON)).contains("시작점과 끝점");
 
         var outOfRange = mapper.readTree("""
                 {"type":"Polygon","coordinates":[[[181.0,37.56],[126.98,37.56],[126.98,37.57],[181.0,37.56]]]}
                 """);
-        assertThat(GeoJsonValidator.geometryIssue(outOfRange)).contains("유효한 범위");
+        assertThat(GeoJsonValidator.geometryIssue(outOfRange, QaTypes.GeometryKind.POLYGON)).contains("유효한 범위");
 
         var valid = mapper.readTree("""
                 {"type":"Polygon","coordinates":[[[126.975,37.566],[126.977,37.566],[126.977,37.568],[126.975,37.568],[126.975,37.566]]]}
                 """);
-        assertThat(GeoJsonValidator.geometryIssue(valid)).isNull();
+        assertThat(GeoJsonValidator.geometryIssue(valid, QaTypes.GeometryKind.POLYGON)).isNull();
 
         assertThat(GeoJsonValidator.cleanText("zone-01\u0000")).isNull();
         assertThat(GeoJsonValidator.cleanText("  North safety zone  ")).isEqualTo("North safety zone");

@@ -5,6 +5,7 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
+import java.util.UUID;
 
 @Component
 class DemoSeed implements ApplicationRunner {
@@ -16,6 +17,8 @@ class DemoSeed implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) throws IOException {
-        service.seed();
+        service.seed(QaTypes.DEMO_LAYER, UUID.fromString("00000000-0000-4000-8000-000000000001"), "valid-v1");
+        service.seed("equipment-points", UUID.fromString("00000000-0000-4000-8000-000000000002"), "equipment-v1");
+        service.seed("underground-pipe-lines", UUID.fromString("00000000-0000-4000-8000-000000000003"), "pipes-v1");
     }
 }

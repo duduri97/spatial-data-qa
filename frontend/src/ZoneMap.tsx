@@ -25,15 +25,24 @@ const viewExtent: Extent = [origin[0] - 1600, origin[1] - 1100, origin[0] + 1600
 const activeStyle = new Style({
   fill: new Fill({ color: '#30a78b55' }),
   stroke: new Stroke({ color: '#137968', width: 2.5 }),
+  image: new Circle({ radius: 7, fill: new Fill({ color: '#30a78bcc' }), stroke: new Stroke({ color: '#137968', width: 2 }) }),
 });
 const reviewStyle = new Style({
   fill: new Fill({ color: '#c8844355' }),
   stroke: new Stroke({ color: '#a86932', width: 2.2, lineDash: [6, 3] }),
+  image: new Circle({ radius: 7, fill: new Fill({ color: '#c88443cc' }), stroke: new Stroke({ color: '#a86932', width: 2 }) }),
 });
 const issueStyle = new Style({
   image: new Circle({
     radius: 5,
     fill: new Fill({ color: '#d95c46' }),
+    stroke: new Stroke({ color: '#fff', width: 1.5 }),
+  }),
+});
+const warningStyle = new Style({
+  image: new Circle({
+    radius: 5,
+    fill: new Fill({ color: '#e0a100' }),
     stroke: new Stroke({ color: '#fff', width: 1.5 }),
   }),
 });
@@ -212,7 +221,10 @@ export function ZoneMap({ active, review, issues, selectedIssue, onPickLonLat }:
     sources.issues.clear();
     for (const issue of issues) {
       const point = issuePosition(issue);
-      if (point) sources.issues.addFeature(new Feature(new Point(point)));
+      if (!point) continue;
+      const marker = new Feature<Geometry>(new Point(point));
+      if (issue.severity === 'WARN') marker.setStyle(warningStyle);
+      sources.issues.addFeature(marker);
     }
   }, [issues, review, sources]);
 
@@ -242,11 +254,12 @@ export function ZoneMap({ active, review, issues, selectedIssue, onPickLonLat }:
 
   return (
     <div className="map-stage">
-      <div className="map-canvas" ref={target} tabIndex={0} aria-label="안전구역 지도. 화살표로 이동하고 더하기, 빼기로 확대하거나 축소합니다." />
+      <div className="map-canvas" ref={target} tabIndex={0} aria-label="레이어 지도. 화살표로 이동하고 더하기, 빼기로 확대하거나 축소합니다." />
       <div className="map-legend" aria-label="지도 범례">
         <span><i className="legend-active" />배포 레이어</span>
         {review && <span><i className="legend-review" />검토 레이어</span>}
-        {issues.length > 0 && <span><i className="legend-issue" />오류 위치</span>}
+        {issues.some(({ severity }) => severity === 'BLOCK') && <span><i className="legend-issue" />막는 문제</span>}
+        {issues.some(({ severity }) => severity === 'WARN') && <span><i className="legend-warning" />경고</span>}
       </div>
       <div className="map-tools" role="group" aria-label="지도 조작">
         <button type="button" onClick={() => zoom(1)} aria-label="지도 확대" title="확대"><Plus size={16} /></button>

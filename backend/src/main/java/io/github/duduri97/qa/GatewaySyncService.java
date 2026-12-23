@@ -16,6 +16,7 @@ import java.sql.SQLException;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -27,6 +28,9 @@ import java.util.UUID;
 class GatewaySyncService {
 
     private static final String COLUMNS = "layer_code, revision, version_id, status, attempts, last_error, updated_at";
+
+    /** The gateway only knows this layer. Notices about the others are recorded but not sent. */
+    private static final Set<String> GATEWAY_LAYERS = Set.of(QaTypes.DEMO_LAYER);
 
     private final JdbcClient jdbc;
     private final HttpClient httpClient;
@@ -57,7 +61,7 @@ class GatewaySyncService {
 
     /** Call inside the publishing transaction. */
     void enqueue(String layer, long revision, UUID versionId) {
-        QaTypes.SyncState state = gatewayBaseUrl.isEmpty()
+        QaTypes.SyncState state = gatewayBaseUrl.isEmpty() || !GATEWAY_LAYERS.contains(layer)
                 ? QaTypes.SyncState.SKIPPED_STANDALONE : QaTypes.SyncState.PENDING;
         jdbc.sql("""
                 INSERT INTO gateway_sync_outbox (layer_code, revision, version_id, status)
@@ -89,7 +93,7 @@ class GatewaySyncService {
     /** Do not call inside a transaction: this waits for the gateway for up to 3 seconds. */
     QaTypes.SyncStatus send(String layer, long revision, UUID versionId) {
         String base = this.gatewayBaseUrl;
-        if (base.isEmpty()) {
+        if (base.isEmpty() || !GATEWAY_LAYERS.contains(layer)) {
             return record(layer, revision, versionId, QaTypes.SyncState.SKIPPED_STANDALONE, null);
         }
         String error = post(base, layer, revision, versionId);

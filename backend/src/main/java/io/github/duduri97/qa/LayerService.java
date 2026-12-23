@@ -19,9 +19,12 @@ class LayerService {
     private final LayerRepository repository;
     private final GeoJsonValidator validator;
     private final GatewaySyncService gatewaySync;
+    private final DatasetRepository datasets;
 
-    LayerService(LayerRepository repository, GeoJsonValidator validator, GatewaySyncService gatewaySync) {
+    LayerService(LayerRepository repository, DatasetRepository datasets, GeoJsonValidator validator,
+                 GatewaySyncService gatewaySync) {
         this.repository = repository;
+        this.datasets = datasets;
         this.validator = validator;
         this.gatewaySync = gatewaySync;
     }
@@ -35,11 +38,14 @@ class LayerService {
         requireLayer(layer);
         QaTypes.Version version = getVersion(layer, id);
         return new QaTypes.VersionDetails(id, version.status(), version.createdAt(), version.featureCount(),
-                repository.snapshot(id), repository.issues(id));
+                version.warningCount(), repository.snapshot(id), repository.issues(id));
     }
 
     QaTypes.RepairPreview repairPreview(String layer, UUID id) {
-        requireLayer(layer);
+        QaTypes.Layer target = requireLayer(layer);
+        if (target.geometryKind() != QaTypes.GeometryKind.POLYGON) {
+            throw new QaException(HttpStatus.UNPROCESSABLE_ENTITY, "면 데이터만 자동으로 고칠 수 있습니다.");
+        }
         getVersion(layer, id);
         return validator.previewTopologyRepair(id, repository.snapshot(id));
     }
@@ -147,35 +153,38 @@ class LayerService {
 
     @Transactional
     QaTypes.VersionDetails upload(String layer, InputStream input) {
-        requireLayer(layer);
-        QaTypes.Validation validation = validator.read(input);
+        QaTypes.Validation validation = validate(requireLayer(layer), input);
         UUID id = UUID.randomUUID();
-        QaTypes.Status status = validation.issues().isEmpty() ? QaTypes.Status.PASSED : QaTypes.Status.FAILED;
-        repository.insertVersion(layer, id, status, validation);
+        repository.insertVersion(layer, id, validation.status(), validation);
         return details(layer, id);
     }
 
     @Transactional
     QaTypes.VersionDetails promoteRepaired(String layer, UUID sourceVersionId) {
-        requireLayer(layer);
+        QaTypes.Layer target = requireLayer(layer);
+        if (target.role() == QaTypes.Role.DERIVED) {
+            throw new QaException(HttpStatus.UNPROCESSABLE_ENTITY, "계산으로 만든 데이터는 직접 고치지 않습니다. 원본을 고친 뒤 다시 만드세요.");
+        }
         QaTypes.RepairPreview preview = repairPreview(layer, sourceVersionId);
         if (preview.repairedCount() <= 0) {
             throw new QaException(HttpStatus.UNPROCESSABLE_ENTITY, "ST_MakeValid로 자동 보정할 자기교차 도형이 없습니다.");
         }
         byte[] repairedBytes = preview.repairedGeojson().toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        QaTypes.Validation validation = validator.read(new java.io.ByteArrayInputStream(repairedBytes));
+        QaTypes.Validation validation = validate(target, new java.io.ByteArrayInputStream(repairedBytes));
         UUID promotedId = UUID.randomUUID();
-        QaTypes.Status status = validation.issues().isEmpty() ? QaTypes.Status.PASSED : QaTypes.Status.FAILED;
-        repository.insertVersion(layer, promotedId, status, validation);
+        repository.insertVersion(layer, promotedId, validation.status(), validation);
         return details(layer, promotedId);
     }
 
     @Transactional
     QaTypes.Active publish(String layer, QaTypes.PublicationRequest request) {
-        requireLayer(layer);
+        QaTypes.Layer published = requireLayer(layer);
         if (request.versionId() == null || request.expectedRevision() == null
                 || request.expectedRevision() < 0 || request.action() == null) {
             throw QaException.badRequest("대상 버전, 현재 리비전, 작업 유형이 필요합니다.");
+        }
+        if (!published.classified()) {
+            throw new QaException(HttpStatus.UNPROCESSABLE_ENTITY, "분류가 정해지지 않은 데이터는 배포할 수 없습니다.");
         }
         QaTypes.Active current = repository.active(layer);
         if (current.revision() != request.expectedRevision()) {
@@ -202,31 +211,34 @@ class LayerService {
     }
 
     @Transactional(rollbackFor = IOException.class)
-    void seed() throws IOException {
-        if (repository.active(QaTypes.DEMO_LAYER).versionId() != null) {
+    void seed(String layer, UUID versionId, String sample) throws IOException {
+        if (repository.active(layer).versionId() != null) {
             return;
         }
-        try (InputStream sample = new ClassPathResource("samples/valid-v1.geojson").getInputStream()) {
-            QaTypes.Validation validation = validator.read(sample);
-            if (!validation.issues().isEmpty()) {
-                throw new IllegalStateException("Initial sample has validation errors");
+        try (InputStream input = new ClassPathResource("samples/" + sample + ".geojson").getInputStream()) {
+            QaTypes.Validation validation = validate(requireLayer(layer), input);
+            if (validation.status() != QaTypes.Status.PASSED) {
+                throw new IllegalStateException("Initial sample has validation errors: " + sample);
             }
-            repository.insertVersion(QaTypes.DEMO_LAYER, QaTypes.INITIAL_VERSION, QaTypes.Status.PASSED, validation);
-            if (repository.advance(QaTypes.DEMO_LAYER, QaTypes.INITIAL_VERSION, 0)) {
-                repository.recordPublication(QaTypes.DEMO_LAYER, 1, QaTypes.Action.PUBLISH, null, QaTypes.INITIAL_VERSION);
-                gatewaySync.enqueue(QaTypes.DEMO_LAYER, 1L, QaTypes.INITIAL_VERSION);
+            repository.insertVersion(layer, versionId, QaTypes.Status.PASSED, validation);
+            if (repository.advance(layer, versionId, 0)) {
+                repository.recordPublication(layer, 1, QaTypes.Action.PUBLISH, null, versionId);
+                gatewaySync.enqueue(layer, 1L, versionId);
             }
         }
+    }
+
+    private QaTypes.Validation validate(QaTypes.Layer layer, InputStream input) {
+        CheckPolicy policy = new CheckPolicy(datasets.rules(layer.geometryKind(), layer.role()));
+        return validator.read(input, layer.geometryKind(), policy);
     }
 
     private QaTypes.Version getVersion(String layer, UUID id) {
         return repository.version(layer, id).orElseThrow(() -> QaException.notFound("버전을 찾을 수 없습니다."));
     }
 
-    private static void requireLayer(String layer) {
-        if (!QaTypes.DEMO_LAYER.equals(layer)) {
-            throw QaException.notFound("레이어를 찾을 수 없습니다.");
-        }
+    private QaTypes.Layer requireLayer(String layer) {
+        return datasets.layer(layer).orElseThrow(() -> QaException.notFound("레이어를 찾을 수 없습니다."));
     }
 
     private static QaException conflict() {

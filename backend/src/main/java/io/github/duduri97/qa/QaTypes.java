@@ -7,17 +7,58 @@ import java.util.UUID;
 
 final class QaTypes {
     static final String DEMO_LAYER = "equipment-safety-zones";
-    static final UUID INITIAL_VERSION = UUID.fromString("00000000-0000-4000-8000-000000000001");
 
     enum Status { PASSED, FAILED }
+    enum Severity { BLOCK, WARN }
+    enum GeometryKind {
+        POINT("점"), LINE("선"), POLYGON("면");
+
+        final String label;
+
+        GeometryKind(String label) {
+            this.label = label;
+        }
+
+        /** Returns null for types that no layer accepts, such as GeometryCollection. */
+        static GeometryKind of(String geoJsonType) {
+            return switch (geoJsonType) {
+                case "Point", "MultiPoint" -> POINT;
+                case "LineString", "MultiLineString" -> LINE;
+                case "Polygon", "MultiPolygon" -> POLYGON;
+                default -> null;
+            };
+        }
+    }
+    enum Role { REFERENCE, SUPPORTING, DERIVED }
     enum Action { PUBLISH, ROLLBACK }
     enum SyncState { PENDING, SYNCED, SKIPPED_STANDALONE, COMPENSATED_PENDING_RETRY, SUPERSEDED }
 
-    record Issue(int featureIndex, String featureId, String code, String message, List<Double> location) {}
-    record Validation(int featureCount, JsonNode geojson, List<Issue> issues) {}
-    record Version(UUID versionId, Status status, OffsetDateTime createdAt, int featureCount) {}
-    record VersionDetails(UUID versionId, Status status, OffsetDateTime createdAt, int featureCount,
+    record Issue(int featureIndex, String featureId, String code, String message, List<Double> location,
+                 Severity severity) {
+        Issue(int featureIndex, String featureId, String code, String message, List<Double> location) {
+            this(featureIndex, featureId, code, message, location, Severity.BLOCK);
+        }
+
+        Issue withSeverity(Severity next) {
+            return new Issue(featureIndex, featureId, code, message, location, next);
+        }
+    }
+    record Validation(int featureCount, JsonNode geojson, List<Issue> issues) {
+        Status status() {
+            return issues.stream().anyMatch(issue -> issue.severity() == Severity.BLOCK) ? Status.FAILED : Status.PASSED;
+        }
+    }
+    record Version(UUID versionId, Status status, OffsetDateTime createdAt, int featureCount, int warningCount) {}
+    record VersionDetails(UUID versionId, Status status, OffsetDateTime createdAt, int featureCount, int warningCount,
                           JsonNode geojson, List<Issue> issues) {}
+
+    /** role is null while the dataset is not classified. */
+    record Layer(String code, GeometryKind geometryKind, Role role, boolean classified) {}
+    record CheckRule(String code, int allowedPercent) {}
+    record LayerSummary(String code, String name, GeometryKind geometryKind, List<CheckRule> rules) {}
+    record Topic(String name, String parentName) {}
+    record Dataset(String code, String name, Topic topic, String changeMode, String cadence, Role role,
+                   boolean classified, List<LayerSummary> layers) {}
     record Active(UUID versionId, long revision, JsonNode geojson) {}
     record Publication(Action action, UUID previousVersionId, UUID versionId, long revision, OffsetDateTime createdAt) {}
     record PublicationRequest(UUID versionId, Long expectedRevision, Action action) {}

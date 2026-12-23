@@ -1,15 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { trackPortfolioAction } from './portfolioAnalytics';
 import {
-  api,
   ApiError,
   computeDemoRepairPreview,
   computeDemoVersionDelta,
   DEMO,
-  sampleActive,
-  sampleEvents,
-  samples,
-  sampleSyncStatuses,
+  demoLayers,
+  demoStart,
+  layerApi,
   versionLabel,
 } from './data';
 import type {
@@ -22,6 +20,7 @@ import type {
   VersionDetail,
   VersionSummary,
 } from './data';
+import type { LayerSummary } from './catalog';
 
 interface Dashboard {
   active: ActiveSnapshot | null;
@@ -33,16 +32,18 @@ interface Dashboard {
 type Notice = { tone: 'success' | 'error' | 'warning'; text: string };
 
 const empty: Dashboard = { active: null, versions: [], events: [], syncStatuses: [] };
-const example: Dashboard = {
-  active: sampleActive,
-  versions: samples,
-  events: sampleEvents,
-  syncStatuses: sampleSyncStatuses,
-};
+function example(layer: string): Dashboard {
+  const { active, samples, events, syncStatuses } = demoLayers[layer];
+  return { active, versions: samples, events, syncStatuses };
+}
 
-async function readDashboard(): Promise<Dashboard> {
+async function readDashboard(api: ReturnType<typeof layerApi>): Promise<Dashboard> {
   const [active, versions, events, syncStatuses] = await Promise.all([
-    api.active(),
+    // A layer without a published version is not an error.
+    api.active().catch((error: unknown) => {
+      if (error instanceof ApiError && error.status === 404) return null;
+      throw error;
+    }),
     api.versions(),
     api.events(),
     api.syncStatuses().catch(() => []),
@@ -50,24 +51,27 @@ async function readDashboard(): Promise<Dashboard> {
   return { active, versions, events, syncStatuses };
 }
 
-function errorMessage(error: unknown): string {
+export function errorMessage(error: unknown): string {
   return error instanceof ApiError ? error.message : 'QA 서비스에 연결할 수 없습니다. 로컬 서비스가 실행 중인지 확인하세요.';
 }
 
-function resolveDemoDelta(detail: VersionDetail): VersionDeltaSummary {
+function resolveDemoDelta(layer: string, detail: VersionDetail): VersionDeltaSummary {
+  const { samples } = demoLayers[layer];
   const idx = samples.findIndex((s) => s.versionId === detail.versionId);
   const base = idx >= 0 && idx + 1 < samples.length ? samples[idx + 1] : samples[samples.length - 1];
   return computeDemoVersionDelta(base, detail);
 }
 
-export function useDashboard() {
-  const [dashboard, setDashboard] = useState<Dashboard>(DEMO ? example : empty);
-  const [review, setReview] = useState<VersionDetail | null>(DEMO ? samples[1] : null);
+export function useDashboard({ code: layer, geometryKind }: LayerSummary, classified: boolean) {
+  const [api] = useState(() => layerApi(layer));
+  const repairable = geometryKind === 'POLYGON';
+  const [dashboard, setDashboard] = useState<Dashboard>(DEMO ? () => example(layer) : empty);
+  const [review, setReview] = useState<VersionDetail | null>(DEMO ? () => demoStart(layer) : null);
   const [repairPreview, setRepairPreview] = useState<RepairPreviewSummary | null>(
-    DEMO ? computeDemoRepairPreview(samples[1]) : null
+    DEMO && repairable ? () => computeDemoRepairPreview(demoStart(layer)) : null
   );
   const [versionDelta, setVersionDelta] = useState<VersionDeltaSummary | null>(
-    DEMO ? resolveDemoDelta(samples[1]) : null
+    DEMO ? () => resolveDemoDelta(layer, demoStart(layer)) : null
   );
   const [selectedIssueIndex, setSelectedIssueIndex] = useState<number | null>(null);
   const [loading, setLoading] = useState(!DEMO);
@@ -80,19 +84,20 @@ export function useDashboard() {
   useEffect(() => {
     if (DEMO) return;
     let obsolete = false;
-    readDashboard()
+    readDashboard(api)
       .then((result) => { if (!obsolete) setDashboard(result); })
       .catch((error: unknown) => { if (!obsolete) setNotice({ tone: 'error', text: errorMessage(error) }); })
       .finally(() => { if (!obsolete) setLoading(false); });
     return () => { obsolete = true; };
-  }, []);
+  }, [api]);
 
   const { active, versions, events } = dashboard;
   const isActiveReview = review != null && review.versionId === active?.versionId;
   const wasPublished = review != null && events.some((event) =>
     event.versionId === review.versionId || event.previousVersionId === review.versionId,
   );
-  const canPublish = !DEMO && !!active && review?.status === 'PASSED' && !isActiveReview;
+  const revision = active?.revision ?? 0;
+  const canPublish = !DEMO && classified && review?.status === 'PASSED' && !isActiveReview;
   const action: PublicationAction = wasPublished ? 'ROLLBACK' : 'PUBLISH';
 
   async function refresh() {
@@ -100,7 +105,7 @@ export function useDashboard() {
     locked.current = true;
     setLoading(true);
     try {
-      setDashboard(await readDashboard());
+      setDashboard(await readDashboard(api));
       setNotice(null);
     } catch (error: unknown) {
       setNotice({ tone: 'error', text: errorMessage(error) });
@@ -118,13 +123,13 @@ export function useDashboard() {
     setDetailLoading(true);
     setNotice(null);
     try {
-      const detail = DEMO ? samples.find((sample) => sample.versionId === id) : await api.version(id);
+      const detail = DEMO ? demoLayers[layer].samples.find((sample) => sample.versionId === id) : await api.version(id);
       if (!detail) throw new Error('Sample version missing');
-      const repair = DEMO
+      const repair = !repairable ? null : DEMO
         ? computeDemoRepairPreview(detail)
         : await api.repairPreview(id).catch(() => null);
       const delta = DEMO
-        ? resolveDemoDelta(detail)
+        ? resolveDemoDelta(layer, detail)
         : await api.versionDelta(id).catch(() => null);
       if (current === detailRequest.current) {
         setReview(detail);
@@ -157,13 +162,14 @@ export function useDashboard() {
         versions: [uploaded, ...previous.versions.filter(({ versionId }) => versionId !== uploaded.versionId)],
       }));
       setReview(uploaded);
-      const repair = await api.repairPreview(uploaded.versionId).catch(() => null);
+      const repair = repairable ? await api.repairPreview(uploaded.versionId).catch(() => null) : null;
       const delta = await api.versionDelta(uploaded.versionId).catch(() => null);
       setRepairPreview(repair);
       setVersionDelta(delta);
       setSelectedIssueIndex(null);
-      setNotice(uploaded.status === 'PASSED'
-        ? { tone: 'success', text: '검증을 통과했습니다. 검토 패널에서 이 버전을 배포할 수 있습니다.' }
+      setNotice(uploaded.status === 'PASSED' && uploaded.warningCount > 0
+        ? { tone: 'warning', text: `경고 ${uploaded.warningCount}건이 있지만 허용 범위 안입니다. 확인한 뒤 배포할 수 있습니다.` }
+        : uploaded.status === 'PASSED' ? { tone: 'success', text: '검증을 통과했습니다. 검토 패널에서 이 버전을 배포할 수 있습니다.' }
         : { tone: 'warning', text: '검증 오류가 발견됐습니다. 현재 배포 버전은 유지됩니다.' });
     } catch (error: unknown) {
       setNotice({ tone: 'error', text: errorMessage(error) });
@@ -174,17 +180,17 @@ export function useDashboard() {
   }
 
   async function publish() {
-    if (!canPublish || !active || !review || loading || locked.current) return;
+    if (!canPublish || !review || loading || locked.current) return;
     const targetId = review.versionId;
     locked.current = true;
     setNotice(null);
     setBusy('publication');
     try {
-      const snapshot = await api.publish(targetId, active.revision, action);
+      const snapshot = await api.publish(targetId, revision, action);
       setDashboard((previous) => ({ ...previous, active: snapshot }));
       const verb = action === 'ROLLBACK' ? '복구' : '배포';
       try {
-        setDashboard(await readDashboard());
+        setDashboard(await readDashboard(api));
         setNotice({ tone: 'success', text: `${versionLabel(targetId)} 버전을 ${verb}했습니다.` });
       } catch {
         setNotice({ tone: 'warning', text: `${verb}가 완료됐습니다. 전체 이력을 다시 읽으려면 새로고침하세요.` });
@@ -192,7 +198,7 @@ export function useDashboard() {
     } catch (error: unknown) {
       if (error instanceof ApiError && error.status === 409) {
         try {
-          setDashboard(await readDashboard());
+          setDashboard(await readDashboard(api));
           setNotice({ tone: 'warning', text: '다른 요청이 먼저 반영됐습니다. 갱신된 활성 버전을 확인한 뒤 다시 진행하세요.' });
         } catch {
           setNotice({ tone: 'error', text: '배포 상태가 바뀌었습니다. 새로고침해 현재 버전을 확인하세요.' });
@@ -213,7 +219,7 @@ export function useDashboard() {
       trackPortfolioAction('qa_repair_succeeded');
       setNotice({
         tone: 'success',
-        text: '꼬인 도형 3건을 고쳐 검사를 통과한 v2를 만들었습니다. (PostGIS ST_MakeValid)',
+        text: '꼬인 도형과 속성 문제 3건을 모두 고친 v2를 불러왔습니다.',
       });
       return;
     }

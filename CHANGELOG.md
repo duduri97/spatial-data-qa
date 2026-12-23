@@ -4,6 +4,11 @@ All notable changes to `spatial-data-qa` will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+- **Dataset catalog** (`GET /api/v1/datasets`, `V4__dataset_catalog.sql`): three datasets (polygons, points, lines) with a topic, geometry kind, change mode, cadence and role, and a sidebar list filtered by topic and role.
+- **Checks chosen by classification**: a rule table sets which checks run and how many features may fail before publishing is blocked. Problems are now either blocking or a warning.
+- New checks for zero-length lines and points in the same place. Files of the wrong geometry kind are rejected.
+
 ### Fixed
 - **Gateway notice** no longer holds a JDBC connection while waiting for the gateway, and is saved in the same transaction as the publication so a crash cannot lose it (`V3__gateway_sync_pending.sql`). Failed notices are sent again automatically.
 - Docs: the start command sets `QA_DB_PASSWORD`, and one-click repair creates a new version rather than publishing it.

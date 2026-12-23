@@ -4,11 +4,11 @@
 
 [![Verify MVP & PostGIS](https://github.com/duduri97/spatial-data-qa/actions/workflows/ci.yml/badge.svg)](https://github.com/duduri97/spatial-data-qa/actions/workflows/ci.yml)
 [![Deploy Demo](https://github.com/duduri97/spatial-data-qa/actions/workflows/pages.yml/badge.svg)](https://github.com/duduri97/spatial-data-qa/actions/workflows/pages.yml)
-[![Vitest 15/15 + PostGIS 3.4 CI](https://img.shields.io/badge/Tests-15%2F15_Vitest_%2B_PostGIS_3.4_CI-10b981)](https://github.com/duduri97/spatial-data-qa/actions)
+[![Vitest 21/21 + PostGIS 3.4 CI](https://img.shields.io/badge/Tests-21%2F21_Vitest_%2B_PostGIS_3.4_CI-10b981)](https://github.com/duduri97/spatial-data-qa/actions)
 
 **PostGIS로 공간데이터 위상 오류를 찾아 보정하고, 검증을 통과한 버전만 배포·롤백하는 콘솔입니다.** 브라우저에서 바로 쓰는 좌표계 변환·데이터 품질 진단 도구도 함께 있습니다.
 
-- **결과:** 서울 기준 Web Mercator 면적 과대 `+59.1%`를 `EPSG:5186`으로 보정 · 좌표를 지나치게 많이 넣은 파일은 객체로 만들기 전에 차단 · Vitest `15/15` + PostGIS 3.4 CI
+- **결과:** 서울 기준 Web Mercator 면적 과대 `+59.1%`를 `EPSG:5186`으로 보정 · 좌표를 지나치게 많이 넣은 파일은 객체로 만들기 전에 차단 · Vitest `21/21` + PostGIS 3.4 CI
 - **바로 보기:** [라이브 QA 콘솔](https://duduri97.github.io/spatial-data-qa/?from=github) · [좌표계 변환기](https://duduri97.github.io/tools/crs-converter/?from=github) · [WKT ↔ GeoJSON 편집기](https://duduri97.github.io/tools/wkt-geojson/?from=github)
 
 > **English Overview**: Full-stack **PostGIS 3.4 + Spring Boot + React/OpenLayers** spatial data quality gate & versioned publishing console paired with a **zero-upload client-side GIS workbench**:
@@ -56,9 +56,18 @@ flowchart LR
 ### 4. Browser-Local 100-Point CSV/GeoJSON Data Quality Profiler (`v2.6`)
 - `frontend/src/dataQualityProfiler.ts` evaluates **Completeness** (30%), **Uniqueness** (25%), **Korean/WGS84 Spatial Range Validity** (45%), and **CSV Formula Injection (`CWE-1236`) penalties** locally in browser memory, flagging swapped `(lat, lon)` coordinates and exporting structured JSON audit reports.
 
+### 5. Classification Decides the Checks (`V4__dataset_catalog.sql`)
+- A dataset has a **topic**, used only for finding it, and four values that change processing: geometry kind, change mode, cadence and role. Only `FULL` is accepted as the change mode for now, and cadence is shown but not checked yet.
+- `check_rule(code, geometry_kind, role, allowed_percent)` picks the checks. No row means the check does not run. Up to `allowed_percent` of the features may have the problem as a warning; above that it blocks. Broken input (`INVALID_COORDINATES`, `REQUIRED_ID`, `DUPLICATE_ID`, `INVALID_FEATURE`) has no row and always blocks.
+- `CheckPolicy` counts features, not problems, so one zone overlapping five others is one affected feature.
+- An unclassified dataset is checked with the strictest rules and cannot be published. A derived dataset cannot be repaired in place, because the next calculation would bring the problem back.
+- A file with none of the expected shapes is rejected with `422` before a version is made. A mixed file is kept, and only the wrong features are reported.
+
 ---
 
-## 📡 Core Backend API (`/api/v1/layers/equipment-safety-zones`)
+## 📡 Core Backend API (`/api/v1/layers/{layer}`)
+
+`GET /api/v1/datasets` lists the datasets with their classification, layers and checks. The paths below are under a layer: `equipment-safety-zones`, `equipment-points` or `underground-pipe-lines`.
 
 | Method & Path | Description |
 | :--- | :--- |
@@ -79,7 +88,7 @@ flowchart LR
 $env:QA_DB_PASSWORD = Read-Host 'Local QA DB password' -MaskInput
 docker compose up --build
 
-# Frontend unit tests (15/15 Vitest) & production build
+# Frontend unit tests (21/21 Vitest) & production build
 cd frontend
 npm install
 npm test

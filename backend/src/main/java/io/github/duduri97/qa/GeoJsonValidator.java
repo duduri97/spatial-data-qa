@@ -29,6 +29,7 @@ class GeoJsonValidator {
     private static final int MAX_JSON_NESTING_DEPTH = 12;
     private static final int MAX_STREAMING_NUMERIC_SCALARS = MAX_POSITIONS * 2 + 2_000;
     private static final int MAX_RAW_BYTES = 2 * 1024 * 1024;
+    private static final String BAD_POSITION = "좌표는 유효한 범위의 [경도, 위도] 두 값이어야 합니다.";
     private final ObjectMapper mapper;
     private final JdbcClient jdbc;
 
@@ -37,7 +38,7 @@ class GeoJsonValidator {
         this.jdbc = jdbc;
     }
 
-    QaTypes.Validation read(InputStream input) {
+    QaTypes.Validation read(InputStream input, QaTypes.GeometryKind kind, CheckPolicy policy) {
         byte[] rawBytes;
         try {
             rawBytes = input.readNBytes(MAX_RAW_BYTES + 1);
@@ -69,6 +70,7 @@ class GeoJsonValidator {
         if (features.size() > MAX_FEATURES) {
             throw tooLarge("피처는 최대 " + MAX_FEATURES + "개까지 올릴 수 있습니다.");
         }
+        rejectOtherKind(features, kind);
         ObjectNode preview = mapper.createObjectNode().put("type", "FeatureCollection");
         ArrayNode previewFeatures = preview.putArray("features");
         ArrayNode candidates = mapper.createArrayNode();
@@ -92,11 +94,11 @@ class GeoJsonValidator {
             } else if (!ids.add(id)) {
                 issues.add(new QaTypes.Issue(index, id, "DUPLICATE_ID", "같은 ID가 이미 파일에 있습니다.", location));
             }
-            if (name == null) {
+            if (name == null && policy.runs("REQUIRED_NAME")) {
                 issues.add(new QaTypes.Issue(index, id, "REQUIRED_NAME", "이름을 1~120자로 입력하세요.", location));
             }
 
-            String geometryIssue = geometryIssue(geometry);
+            String geometryIssue = geometryIssue(geometry, kind);
             if (geometryIssue != null) {
                 issues.add(new QaTypes.Issue(index, id, "INVALID_COORDINATES", geometryIssue, location));
                 continue;
@@ -113,11 +115,21 @@ class GeoJsonValidator {
             clean.putObject("properties").put("name", name == null ? "" : name);
         }
         if (!candidates.isEmpty()) {
-            issues.addAll(topologyIssues(candidates));
-            issues.addAll(overlapIssues(candidates));
+            if (policy.runs("INVALID_GEOMETRY")) {
+                issues.addAll(topologyIssues(candidates));
+            }
+            if (policy.runs("POLYGON_OVERLAP")) {
+                issues.addAll(overlapIssues(candidates));
+            }
+            if (policy.runs("ZERO_LENGTH_LINE")) {
+                issues.addAll(zeroLengthIssues(candidates));
+            }
+            if (policy.runs("DUPLICATE_LOCATION")) {
+                issues.addAll(duplicateLocationIssues(candidates));
+            }
         }
         issues.sort(Comparator.comparingInt(QaTypes.Issue::featureIndex));
-        return new QaTypes.Validation(features.size(), preview, List.copyOf(issues));
+        return new QaTypes.Validation(features.size(), preview, policy.grade(issues, features.size()));
     }
 
     /**
@@ -269,7 +281,7 @@ class GeoJsonValidator {
                     Double lon = rs.getObject("lon", Double.class);
                     Double lat = rs.getObject("lat", Double.class);
                     String other = rs.getString("other_fid");
-                    String msg = "다른 안전구역(" + (other == null ? "선행 피처" : other) + ")과 폴리곤 영역이 중첩됩니다.";
+                    String msg = "다른 도형(" + (other == null ? "선행 피처" : other) + ")과 폴리곤 영역이 중첩됩니다.";
                     return new QaTypes.Issue(
                             rs.getInt("idx"),
                             rs.getString("fid"),
@@ -280,9 +292,84 @@ class GeoJsonValidator {
                 }).list();
     }
 
-    static String geometryIssue(JsonNode geometry) {
+    private List<QaTypes.Issue> zeroLengthIssues(ArrayNode candidates) {
+        return jdbc.sql("""
+                SELECT p."featureIndex", p."featureId", ST_X(part.start) AS lon, ST_Y(part.start) AS lat
+                FROM jsonb_to_recordset(CAST(:features AS jsonb))
+                     AS p("featureIndex" integer, "featureId" text, geometry jsonb)
+                CROSS JOIN LATERAL (
+                    SELECT ST_StartPoint(d.geom) AS start
+                    FROM ST_Dump(ST_SetSRID(ST_GeomFromGeoJSON(p.geometry), 4326)) d
+                    WHERE ST_Length(d.geom) = 0
+                    LIMIT 1
+                ) part
+                ORDER BY p."featureIndex"
+                """).param("features", candidates.toString()).query((rs, row) -> new QaTypes.Issue(
+                    rs.getInt(1), rs.getString(2), "ZERO_LENGTH_LINE", "시작점과 끝점이 같아 길이가 0인 선입니다.",
+                    List.of(rs.getDouble("lon"), rs.getDouble("lat")))).list();
+    }
+
+    private List<QaTypes.Issue> duplicateLocationIssues(ArrayNode candidates) {
+        return jdbc.sql("""
+                WITH points AS MATERIALIZED (
+                    SELECT p."featureIndex" AS idx, p."featureId" AS fid,
+                           ST_SetSRID(ST_GeomFromGeoJSON(p.geometry), 4326) AS geom
+                    FROM jsonb_to_recordset(CAST(:features AS jsonb))
+                         AS p("featureIndex" integer, "featureId" text, geometry jsonb)
+                )
+                SELECT DISTINCT ON (b.idx) b.idx, b.fid, a.fid AS other_fid,
+                       ST_X(ST_PointOnSurface(b.geom)) AS lon, ST_Y(ST_PointOnSurface(b.geom)) AS lat
+                FROM points a
+                JOIN points b ON a.idx < b.idx AND a.geom && b.geom AND ST_Equals(a.geom, b.geom)
+                ORDER BY b.idx, a.idx
+                """).param("features", candidates.toString()).query((rs, row) -> {
+                    String other = rs.getString("other_fid");
+                    return new QaTypes.Issue(rs.getInt("idx"), rs.getString("fid"), "DUPLICATE_LOCATION",
+                            "다른 도형(" + (other == null ? "선행 피처" : other) + ")과 위치가 같습니다.",
+                            List.of(rs.getDouble("lon"), rs.getDouble("lat")));
+                }).list();
+    }
+
+    /** A file with none of the expected shapes was most likely sent to the wrong layer, so no version is made. */
+    static void rejectOtherKind(JsonNode features, QaTypes.GeometryKind expected) {
+        QaTypes.GeometryKind other = null;
+        for (JsonNode feature : features) {
+            QaTypes.GeometryKind kind = QaTypes.GeometryKind.of(feature.path("geometry").path("type").asText());
+            if (kind == expected) {
+                return;
+            }
+            other = other == null ? kind : other;
+        }
+        if (other != null) {
+            throw new QaException(HttpStatus.UNPROCESSABLE_ENTITY, "이 레이어는 " + expected.label
+                    + " 데이터를 받습니다. 올린 파일은 " + other.label + " 데이터입니다.");
+        }
+    }
+
+    static String geometryIssue(JsonNode geometry, QaTypes.GeometryKind expected) {
         JsonNode coordinates = geometry.path("coordinates");
-        switch (geometry.path("type").asText()) {
+        String type = geometry.path("type").asText();
+        if (QaTypes.GeometryKind.of(type) != expected) {
+            return expected.label + " 도형만 사용할 수 있습니다.";
+        }
+        switch (type) {
+            case "Point":
+                return validPosition(coordinates) ? null : BAD_POSITION;
+            case "MultiPoint":
+                return positionsIssue(coordinates, 1, "MultiPoint에 좌표가 필요합니다.");
+            case "LineString":
+                return lineIssue(coordinates);
+            case "MultiLineString":
+                if (!coordinates.isArray() || coordinates.isEmpty()) {
+                    return "MultiLineString에 선이 필요합니다.";
+                }
+                for (JsonNode line : coordinates) {
+                    String issue = lineIssue(line);
+                    if (issue != null) {
+                        return issue;
+                    }
+                }
+                return null;
             case "Polygon":
                 return polygonIssue(coordinates);
             case "MultiPolygon":
@@ -297,8 +384,24 @@ class GeoJsonValidator {
                 }
                 return null;
             default:
-                return "Polygon 또는 MultiPolygon만 사용할 수 있습니다.";
+                throw new IllegalStateException("Unhandled geometry type " + type);
         }
+    }
+
+    private static String lineIssue(JsonNode line) {
+        return positionsIssue(line, 2, "선은 좌표가 2개 이상이어야 합니다.");
+    }
+
+    private static String positionsIssue(JsonNode positions, int minimum, String tooFew) {
+        if (!positions.isArray() || positions.size() < minimum) {
+            return tooFew;
+        }
+        for (JsonNode position : positions) {
+            if (!validPosition(position)) {
+                return BAD_POSITION;
+            }
+        }
+        return null;
     }
 
     private static String polygonIssue(JsonNode polygon) {
@@ -311,7 +414,7 @@ class GeoJsonValidator {
             }
             for (JsonNode position : ring) {
                 if (!validPosition(position)) {
-                    return "좌표는 유효한 범위의 [경도, 위도] 두 값이어야 합니다.";
+                    return BAD_POSITION;
                 }
             }
             JsonNode first = ring.get(0);

@@ -1,12 +1,15 @@
-import { lazy, Suspense, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {
-  Activity, ArrowDownToLine, ArrowRight, Check, ChevronRight, CircleAlert, Clock3,
-  Database, FileCheck2, FileWarning, History, Layers3, LoaderCircle, MapPin, RefreshCw,
-  RotateCcw, ScanLine, ShieldCheck, UploadCloud,
+  ArrowDownToLine, ArrowRight, Check, ChevronRight, CircleAlert, Clock3,
+  FileCheck2, FileWarning, History, Layers3, LoaderCircle, MapPin, RefreshCw,
+  RotateCcw, ScanLine, ShieldCheck, TriangleAlert, UploadCloud,
 } from 'lucide-react';
-import { dateLabel, DEMO, samples, versionLabel } from './data';
+import { CADENCE_LABEL, checkLabel, KIND_LABEL, mainTopic, ROLE_LABEL } from './catalog';
+import type { Dataset, LayerSummary } from './catalog';
+import { dateLabel, DEMO, demoDatasets, demoStart, fetchDatasets, versionLabel } from './data';
 import type { GatewaySyncStatus, ValidationIssue, VersionDetail, VersionSummary } from './data';
-import { useDashboard } from './useDashboard';
+import { errorMessage, useDashboard } from './useDashboard';
+import { DatasetSidebar } from './DatasetSidebar';
 import { trackCoordinateResultCopy, trackPortfolioAction } from './portfolioAnalytics';
 import { GeoToolWorkbench } from './GeoToolWorkbench';
 import { transformPoint, type SupportedCrs } from './crsTransform';
@@ -22,8 +25,10 @@ const SYNC_LABEL: Record<GatewaySyncStatus['status'], string> = {
 };
 const EMPTY_ISSUES: VersionDetail['issues'] = [];
 
-function VersionStatus({ status }: { status: VersionSummary['status'] }) {
-  return status === 'PASSED' ? (
+function VersionStatus({ status, warningCount }: Pick<VersionSummary, 'status' | 'warningCount'>) {
+  return status === 'PASSED' && warningCount > 0 ? (
+    <span className="status-label warned"><TriangleAlert size={13} />경고 {warningCount}</span>
+  ) : status === 'PASSED' ? (
     <span className="status-label passed"><Check size={13} />통과</span>
   ) : (
     <span className="status-label failed"><CircleAlert size={13} />실패</span>
@@ -39,26 +44,99 @@ function IssueItem({ issue, selected, onSelect }: {
   selected: boolean;
   onSelect: () => void;
 }) {
+  const warning = issue.severity === 'WARN';
+  const tone = warning ? ' warn' : '';
   const content = <>
-    <span className="issue-marker"><CircleAlert size={16} /></span>
+    <span className="issue-marker">{warning ? <TriangleAlert size={16} /> : <CircleAlert size={16} />}</span>
     <span className="issue-copy">
-      <strong>{issue.code.replaceAll('_', ' ')}</strong>
+      <strong>{checkLabel(issue.code)}<em>{warning ? '경고' : '배포 막음'}</em></strong>
       <span>{issue.message}</span>
       <small>{issue.featureId ?? `피처 ${issue.featureIndex + 1}`}</small>
     </span>
   </>;
   return issue.location ? (
-    <button type="button" className="issue-button" aria-pressed={selected} onClick={onSelect}>
+    <button type="button" className={`issue-button${tone}`} aria-pressed={selected} onClick={onSelect}>
       {content}<MapPin size={15} className="issue-pin" aria-label="지도 위치 있음" />
     </button>
-  ) : <div className="issue-button issue-static">{content}<span className="issue-location-note">위치 없음</span></div>;
+  ) : <div className={`issue-button issue-static${tone}`}>{content}<span className="issue-location-note">위치 없음</span></div>;
+}
+
+function DatasetFacts({ dataset, layer }: { dataset: Dataset; layer: LayerSummary }) {
+  const facts = [
+    ['주제', dataset.topic && [dataset.topic.parentName, dataset.topic.name].filter(Boolean).join(' › ')],
+    ['형태', KIND_LABEL[layer.geometryKind]],
+    ['받는 방식', dataset.changeMode && '전체 교체'],
+    ['주기', dataset.cadence && CADENCE_LABEL[dataset.cadence]],
+    ['역할', dataset.role && ROLE_LABEL[dataset.role]],
+  ];
+  return (
+    <div className="dataset-facts">
+      <dl aria-label="데이터셋 분류">
+        {facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || '미정'}</dd></div>)}
+      </dl>
+      <ul aria-label="이 데이터에 적용하는 검사">
+        {layer.rules.map((rule) => (
+          <li key={rule.code} className={rule.allowedPercent ? 'warn' : undefined}>
+            <strong>{checkLabel(rule.code)}</strong>{rule.allowedPercent ? `${rule.allowedPercent}%까지 경고` : '하나라도 막음'}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 }
 
 export function App() {
-  const state = useDashboard();
+  const [datasets, setDatasets] = useState<Dataset[]>(DEMO ? demoDatasets : []);
+  const [selected, setSelected] = useState<string | null>(DEMO ? demoDatasets[0].layers[0].code : null);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    if (DEMO) return;
+    let obsolete = false;
+    setError(null);
+    fetchDatasets()
+      .then((result) => {
+        if (obsolete) return;
+        setDatasets(result);
+        setSelected(result.find(({ code }) => code === 'safety-zones')?.layers[0].code ?? result[0]?.layers[0].code ?? null);
+      })
+      .catch((reason: unknown) => { if (!obsolete) setError(errorMessage(reason)); });
+    return () => { obsolete = true; };
+  }, [attempt]);
+
+  const dataset = datasets.find(({ layers }) => layers.some(({ code }) => code === selected));
+  const layer = dataset?.layers.find(({ code }) => code === selected);
+
+  return (
+    <div className="page">
+      <a className="skip-link" href="#main-content">본문 바로가기</a>
+      <DBar current="qa" title="공간데이터 QA" repo="spatial-data-qa" />
+      <div className="shell">
+        <DatasetSidebar datasets={datasets} selected={selected} onSelect={setSelected} />
+        {dataset && layer ? <LayerWorkspace key={layer.code} dataset={dataset} layer={layer} /> : (
+          <main className="main-content" id="main-content">
+            <div className="content" aria-live="polite">
+              {error ? (
+                <div className="notice error"><CircleAlert size={16} />{error}
+                  <button type="button" className="button button-quiet" onClick={() => setAttempt(attempt + 1)}>다시 시도</button>
+                </div>
+              ) : <div className="notice"><LoaderCircle size={16} className="spin" />데이터셋을 불러오는 중입니다.</div>}
+            </div>
+          </main>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function LayerWorkspace({ dataset, layer }: { dataset: Dataset; layer: LayerSummary }) {
+  const state = useDashboard(layer, dataset.classified);
   const { active, versions, events, syncStatuses, review, repairPreview, versionDelta, selectedIssueIndex, loading, detailLoading, busy, notice } = state;
   const latestSync = syncStatuses[0] ?? null;
   const issues = review?.issues ?? EMPTY_ISSUES;
+  const blocking = issues.filter(({ severity }) => severity === 'BLOCK').length;
+  const brokenShape = issues.findIndex(({ code }) => code === 'INVALID_GEOMETRY');
   const fileInput = useRef<HTMLInputElement>(null);
   const confirmation = useRef<HTMLDialogElement>(null);
   const mapHeading = useRef<HTMLHeadingElement>(null);
@@ -78,7 +156,7 @@ export function App() {
   }
 
   async function showSampleIssue() {
-    const sample = samples[1];
+    const sample = demoStart(layer.code);
     const index = sample.issues.findIndex((issue) => issue.location);
     if (index === -1) return;
     if (review?.versionId !== sample.versionId && !(await state.loadVersion(sample.versionId))) return;
@@ -87,32 +165,10 @@ export function App() {
   }
 
   return (
-    <div className="page">
-    <a className="skip-link" href="#main-content">본문 바로가기</a>
-    <DBar current="qa" title="공간데이터 QA" repo="spatial-data-qa" />
-    <div className="shell">
-      <aside className="sidebar" aria-label="대시보드 탐색">
-        <a href="#overview" className="brand">
-          <span className="brand-mark"><Layers3 size={22} /></span>
-          <span><strong>공간데이터 QA</strong><small>배포 대시보드</small></span>
-        </a>
-        <nav className="navigation" aria-label="섹션">
-          <a className="overview-link" href="#overview"><Activity size={17} />레이어 개요<ChevronRight size={14} className="navigation-arrow" /></a>
-          <a href="#review"><ScanLine size={17} />검증 결과</a>
-          <a href="#versions"><History size={17} />버전 및 배포 이력</a>
-          <a href="#crs-tools"><MapPin size={17} />좌표 변환 · API 도구</a>
-        </nav>
-        <div className="sidebar-tail">
-          <div className="layer-context">
-            <span className="layer-icon"><Database size={17} /></span>
-            <div><strong>설비 안전구역</strong><small>GeoJSON · EPSG:4326</small></div>
-          </div>
-          <div className="mode-indicator"><span className={DEMO ? 'mode-dot demo' : 'mode-dot'} />{DEMO ? '읽기 전용 샘플' : '로컬 작업 환경'}</div>
-        </div>
-      </aside>
+    <>
       <main className="main-content" id="main-content">
         <header className="topbar">
-          <span className="breadcrumb"><Layers3 size={15} />레이어<ChevronRight size={13} />설비 안전구역 <span className="small-badge">PostGIS 검증</span></span>
+          <span className="breadcrumb"><Layers3 size={15} />{mainTopic(dataset) ?? '주제 없음'}<ChevronRight size={13} />{layer.name} <span className="small-badge">PostGIS 검증</span></span>
           {DEMO ? (
             <span className="environment-label"><ShieldCheck size={15} />인터랙티브 시뮬레이션 데모</span>
           ) : (
@@ -125,14 +181,14 @@ export function App() {
           <section id="overview" aria-labelledby="overview-title">
             <div className="titlebar">
               <div>
-                <h1 id="overview-title">설비 안전구역</h1>
-                <p>레이어 검증 결과를 확인하고 배포 버전을 관리합니다.</p>
+                <h1 id="overview-title">{layer.name}</h1>
+                <p>{dataset.classified ? '레이어 검증 결과를 확인하고 배포 버전을 관리합니다.' : '분류를 정해야 배포할 수 있습니다. 올리기와 검사는 할 수 있습니다.'}</p>
               </div>
               <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
                 {DEMO && (
                   <button type="button" className="button primary" onClick={() => { void showSampleIssue(); }}
                     disabled={detailLoading || !!busy}>
-                    <MapPin size={17} />샘플 오류 보기
+                    <MapPin size={17} />샘플 문제 보기
                   </button>
                 )}
                 {review && (
@@ -146,7 +202,7 @@ export function App() {
                       const url = URL.createObjectURL(blob);
                       const a = document.createElement('a');
                       a.href = url;
-                      a.download = `equipment-safety-zones-${review.versionId.slice(0, 8)}.ndjson`;
+                      a.download = `${layer.code}-${review.versionId.slice(0, 8)}.ndjson`;
                       a.click();
                       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
                     }}
@@ -168,6 +224,7 @@ export function App() {
                 </>}
               </div>
             </div>
+            <DatasetFacts dataset={dataset} layer={layer} />
             <div className="metrics" aria-label="레이어 상태">
               <div className="metric">
                 <div><p>활성 버전</p><strong title={active?.versionId}>{versionLabel(active?.versionId ?? null)}</strong><small>배포 리비전 {active?.revision ?? '—'}</small></div>
@@ -178,7 +235,7 @@ export function App() {
                 <span className="metric-icon blue"><MapPin size={20} /></span>
               </div>
               <div className="metric">
-                <div><p>검토 오류</p><strong>{review ? issues.length.toLocaleString('ko-KR') : '—'}</strong><small>{review ? `${versionLabel(review.versionId)} 검증 결과` : '버전을 선택하세요'}</small></div>
+                <div><p>배포를 막는 문제</p><strong>{review ? blocking.toLocaleString('ko-KR') : '—'}</strong><small>{review ? `${versionLabel(review.versionId)} · 경고 ${issues.length - blocking}건` : '버전을 선택하세요'}</small></div>
                 <span className="metric-icon amber"><FileWarning size={20} /></span>
               </div>
             </div>
@@ -195,11 +252,11 @@ export function App() {
                 type="button"
                 className="button primary"
                                 onClick={() => {
-                  selectIssue(0);
+                  selectIssue(Math.max(brokenShape, 0));
                   document.getElementById('review')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 }}
               >
-                ① 꼬인 도형 고치기
+                {brokenShape >= 0 ? '① 꼬인 도형 고치기' : '① 문제 위치 보기'}
               </button>
             )}
             <button
@@ -222,7 +279,7 @@ export function App() {
 
           <section className="workspace" aria-label="지도와 검증 결과">
             <div className="panel map-panel">
-              <div className="panel-heading"><h2 ref={mapHeading} tabIndex={-1}><MapPin size={18} />레이어 지도</h2><span className="small-badge">설비 안전구역</span></div>
+              <div className="panel-heading"><h2 ref={mapHeading} tabIndex={-1}><MapPin size={18} />레이어 지도</h2><span className="small-badge">{layer.name}</span></div>
               <Suspense fallback={<div className="map-stage map-loading" role="status">지도를 불러오는 중입니다.</div>}><ZoneMap active={active?.geojson ?? null} review={state.isActiveReview ? null : review?.geojson ?? null}
                 issues={issues} selectedIssue={selectedIssueIndex == null ? null : issues[selectedIssueIndex] ?? null}
                 onPickLonLat={(lon, lat) => setPickedLonLat([lon, lat])} /></Suspense>
@@ -246,7 +303,7 @@ export function App() {
               </div>
             </div>
             <div className="panel review-panel" id="review">
-              <div className="panel-heading"><h2><ScanLine size={18} />검증 결과</h2>{review && <VersionStatus status={review.status} />}</div>
+              <div className="panel-heading"><h2><ScanLine size={18} />검증 결과</h2>{review && <VersionStatus {...review} />}</div>
               {detailLoading ? (
                 <div className="empty-panel"><LoaderCircle size={24} className="spin" /><p>검증 결과를 불러오는 중입니다.</p></div>
               ) : review ? (
@@ -273,11 +330,12 @@ export function App() {
                         고칠 수 있는 꼬인 도형: {repairPreview.repairedCount}건
                         {latestSync ? ` · 게이트웨이 알림: ${SYNC_LABEL[latestSync.status]}` : ''}
                       </small>
+                      {dataset.role === 'DERIVED' && <small>계산으로 만든 데이터는 원본을 고친 뒤 다시 만드세요.</small>}
                       {repairPreview.repairedCount > 0 && (
                         <button
                           type="button"
                           className="button primary promote-btn"
-                          disabled={!!busy}
+                          disabled={!!busy || dataset.role === 'DERIVED'}
                           onClick={() => { void state.promoteRepaired(); }}
                         >
                           {busy === 'repair' ? <LoaderCircle size={14} className="spin" /> : <FileCheck2 size={14} />}
@@ -325,7 +383,7 @@ export function App() {
                       {versions.map((version) => (
                         <tr key={version.versionId} data-selected={review?.versionId === version.versionId ? true : undefined}>
                           <td><VersionTag id={version.versionId} />{version.versionId === active?.versionId && <span className="active-note">활성</span>}</td>
-                          <td><VersionStatus status={version.status} /></td>
+                          <td><VersionStatus {...version} /></td>
                           <td>{version.featureCount.toLocaleString('ko-KR')}</td>
                           <td><time dateTime={version.createdAt}>{dateLabel(version.createdAt)}</time></td>
                           <td><button className="icon-button" type="button" disabled={!!busy} onClick={() => { void state.loadVersion(version.versionId); }}
@@ -365,6 +423,7 @@ export function App() {
       <dialog ref={confirmation} className="confirmation" aria-labelledby="confirm-title" aria-describedby="confirm-summary">
         <h2 id="confirm-title">{rollback ? '이전 버전으로 복구할까요?' : '이 버전을 배포할까요?'}</h2>
         <p id="confirm-summary"><VersionTag id={active?.versionId ?? null} /> <ArrowRight size={15} /> <VersionTag id={review?.versionId ?? null} /></p>
+        {!!review?.warningCount && <p className="confirmation-warning"><TriangleAlert size={14} />경고 {review.warningCount}건이 남아 있습니다.</p>}
         <div className="confirmation-actions">
           <button className="button secondary" type="button" onClick={() => confirmation.current?.close()} autoFocus>취소</button>
           <button className="button primary" type="button" onClick={() => { confirmation.current?.close(); void state.publish(); }}>
@@ -372,7 +431,6 @@ export function App() {
           </button>
         </div>
       </dialog>
-    </div>
-    </div>
+    </>
   );
 }
