@@ -69,6 +69,11 @@ class LayerFlowTest {
 
         JsonNode a = upload(sample("valid-v2")).expect(201);
         JsonNode b = upload(sample("valid-v1")).expect(201);
+        JsonNode receipt = get("/receipts").get(0);
+        assertThat(receipt.path("source").asText()).isEqualTo("UPLOAD");
+        assertThat(receipt.path("status").asText()).isEqualTo("STORED");
+        assertThat(receipt.path("versionId")).isEqualTo(b.path("versionId"));
+        assertThat(receipt.path("rowCount")).isEqualTo(b.path("featureCount"));
         assertThat(a.path("status").asText()).isEqualTo("PASSED");
         assertThat(b.path("status").asText()).isEqualTo("PASSED");
         assertThat(get("/active")).isEqualTo(original);

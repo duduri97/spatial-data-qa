@@ -46,12 +46,13 @@ final class CollectSchedule {
         if (lastReceivedAt == null) {
             return QaTypes.Freshness.NEVER;
         }
-        OffsetDateTime lateAfter = switch (cadence) {
-            case "DAILY" -> lastReceivedAt.plusDays(1).plusHours(6);
-            case "WEEKLY" -> lastReceivedAt.plusWeeks(1).plusDays(1);
-            case "MONTHLY" -> lastReceivedAt.plusMonths(1).plusDays(3);
+        ZonedDateTime received = lastReceivedAt.atZoneSameInstant(KOREA); // in UTC a month could start a day later
+        ZonedDateTime lateAfter = switch (cadence) {
+            case "DAILY" -> received.plusDays(1).plusHours(6);
+            case "WEEKLY" -> received.plusWeeks(1).plusDays(1);
+            case "MONTHLY" -> received.plusMonths(1).plusDays(3);
             default -> throw new IllegalArgumentException("Unknown cadence: " + cadence);
         };
-        return now.isAfter(lateAfter) ? QaTypes.Freshness.LATE : QaTypes.Freshness.ON_TIME;
+        return now.isAfter(lateAfter.toOffsetDateTime()) ? QaTypes.Freshness.LATE : QaTypes.Freshness.ON_TIME;
     }
 }

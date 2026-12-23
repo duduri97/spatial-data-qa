@@ -4,6 +4,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.time.Duration;
 
 /**
@@ -22,15 +23,22 @@ record CollectSettings(@DefaultValue("") String url,
 
     CollectSettings {
         url = url.trim();
-        if (!url.isEmpty()) {
-            URI parsed = URI.create(url);
-            if ((!"http".equalsIgnoreCase(parsed.getScheme()) && !"https".equalsIgnoreCase(parsed.getScheme()))
-                    || parsed.getHost() == null) {
-                throw new IllegalArgumentException("qa.collect.url must use http or https with a valid host");
-            }
+        if (!url.isEmpty() && !usable(url)) {
+            throw new IllegalArgumentException("qa.collect.url must use http or https with a valid host");
         }
         if (pageSize < 1) {
             throw new IllegalArgumentException("qa.collect.page-size must be at least 1");
+        }
+    }
+
+    /** The parser's own message repeats the address, which may hold a key, so it is dropped. */
+    private static boolean usable(String url) {
+        try {
+            URI parsed = new URI(url);
+            return parsed.getHost() != null
+                    && ("http".equalsIgnoreCase(parsed.getScheme()) || "https".equalsIgnoreCase(parsed.getScheme()));
+        } catch (URISyntaxException ex) {
+            return false;
         }
     }
 

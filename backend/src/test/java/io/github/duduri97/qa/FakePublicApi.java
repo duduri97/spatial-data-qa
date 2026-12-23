@@ -35,7 +35,8 @@ public final class FakePublicApi implements AutoCloseable {
         /** Sends the status line, then nothing. */
         HANG_IN_BODY,
         DAILY_LIMIT,
-        UNKNOWN_KEY_XML,
+        /** An error code with a character that PostgreSQL cannot store. */
+        ODD_CODE,
         NOT_JSON,
         REDIRECT,
         /** Reports two devices fewer than the other pages do. */
@@ -44,7 +45,11 @@ public final class FakePublicApi implements AutoCloseable {
         ROW_MISSING,
         /** Sends the last device of the page before again. The number of rows still adds up. */
         ROW_REPEATED,
-        ROW_WITHOUT_LOCATION
+        ROW_WITHOUT_LOCATION,
+        /** The ID and the name are null. */
+        ROW_WITHOUT_NAME,
+        /** Answers with page 1, as a cache or an API that does not know pageNo would. */
+        FIRST_PAGE_AGAIN
     }
 
     private record Plan(Fault fault, AtomicInteger times) {}
@@ -152,12 +157,14 @@ public final class FakePublicApi implements AutoCloseable {
             case DAILY_LIMIT -> answer(exchange, 200, "application/json", """
                     {"response":{"header":{"resultCode":"22",
                     "resultMsg":"LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS_ERROR"}}}""");
-            case UNKNOWN_KEY_XML -> unknownKey(exchange);
+            case ODD_CODE -> answer(exchange, 200, "application/json", """
+                    {"response":{"header":{"resultCode":"9\\u00009"}}}""");
             case NOT_JSON -> answer(exchange, 200, "text/html", "<html><body>점검 중입니다</body></html>");
             case REDIRECT -> {
                 exchange.getResponseHeaders().add("Location", "/equipment?serviceKey=elsewhere");
                 answer(exchange, 302, "text/plain", "");
             }
+            case FIRST_PAGE_AGAIN -> answer(exchange, 200, "application/json", page(1, size, total, fault));
             case null, default -> answer(exchange, 200, "application/json", page(page, size, total, fault));
         }
     }
@@ -169,8 +176,10 @@ public final class FakePublicApi implements AutoCloseable {
             if (fault == Fault.ROW_MISSING && first) {
                 continue;
             }
-            rows.add(device(fault == Fault.ROW_REPEATED && first ? number - 1 : number,
-                    fault != Fault.ROW_WITHOUT_LOCATION || !first));
+            String row = device(fault == Fault.ROW_REPEATED && first ? number - 1 : number,
+                    fault != Fault.ROW_WITHOUT_LOCATION || !first);
+            rows.add(fault == Fault.ROW_WITHOUT_NAME && first
+                    ? row.replaceAll("\"(equip_id|equip_nm)\":\"[^\"]*\"", "\"$1\":null") : row);
         }
         return """
                 {"response":{"header":{"resultCode":"00","resultMsg":"NORMAL_SERVICE"},

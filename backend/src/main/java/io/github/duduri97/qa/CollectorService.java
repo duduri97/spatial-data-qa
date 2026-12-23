@@ -36,10 +36,10 @@ class CollectorService {
 
     @Scheduled(initialDelayString = "${qa.collect.check-every:PT1M}", fixedDelayString = "${qa.collect.check-every:PT1M}")
     void collectIfDue() {
+        receipts.closeAbandoned(settings.abandonedAfter());
         if (!settings.covers(CollectSettings.LAYER)) {
             return;
         }
-        receipts.closeAbandoned(settings.abandonedAfter());
         OffsetDateTime now = OffsetDateTime.now();
         OffsetDateTime dayStart = CollectSchedule.dayStart(now);
         if (CollectSchedule.due(now, receipts.collectedSince(CollectSettings.LAYER, dayStart))) {
@@ -68,13 +68,19 @@ class CollectorService {
             retries = result.retries();
             layers.storeCollected(CollectSettings.LAYER, receiptId, result);
         } catch (CollectException ex) {
-            receipts.fail(receiptId, ex.failure(), ex.getMessage(), ex.retries());
+            fail(receiptId, ex.failure(), ex.getMessage(), ex.retries());
         } catch (QaException ex) {
-            receipts.fail(receiptId, QaTypes.Failure.BAD_DATA, ex.getMessage(), retries);
+            fail(receiptId, QaTypes.Failure.BAD_DATA, ex.getMessage(), retries);
         } catch (RuntimeException ex) {
             LOG.error("Could not store the collected data", ex);
-            receipts.fail(receiptId, QaTypes.Failure.TEMPORARY, "받은 데이터를 저장하지 못했습니다.", retries);
+            fail(receiptId, QaTypes.Failure.TEMPORARY, "받은 데이터를 저장하지 못했습니다.", retries);
         }
+    }
+
+    /** At shutdown the thread is interrupted, and with that flag still set it could not use the database any more. */
+    private void fail(UUID receiptId, QaTypes.Failure failure, String message, int retries) {
+        Thread.interrupted();
+        receipts.fail(receiptId, failure, message, retries);
     }
 
     @PreDestroy

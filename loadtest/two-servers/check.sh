@@ -21,16 +21,21 @@ expect() { [ "$2" = "$3" ] && echo "ok    $1: $2" || { echo "WRONG $1: $2, expec
 
 java backend/src/test/java/io/github/duduri97/qa/FakePublicApi.java 8090 > fake.log 2>&1 &
 up $API/control
-control delay=200 > /dev/null
 serve 8082
 up http://127.0.0.1:8082/api/v1/datasets   # the first server also creates the tables
 serve 8083
 up http://127.0.0.1:8083/api/v1/datasets
 
-echo "-- both servers check the schedule every 5 seconds for 20 seconds"
+echo "-- both servers check the schedule every 5 seconds, and one run takes 6 seconds"
+for _ in $(seq 100); do [ "$(runs 8082 '.[0].status')" = STORED ] && break; sleep 0.2; done
+expect "first run" "$(runs 8082 '.[0].status')" STORED
+control delay=600 > /dev/null
+before=$(calls)
+PGPASSWORD=$QA_DB_PASSWORD psql -q -h 127.0.0.1 -p 55432 -U spatial_qa -d spatial_qa -c "DELETE FROM dataset_receipt WHERE source = 'COLLECT'"
 sleep 20
-expect "runs today" "$(runs 8082 length)" 1
-expect "calls to the API" "$(calls)" 10
+expect "runs" "$(runs 8082 length)" 1
+expect "calls to the API" "$(($(calls) - before))" 10
+control delay=200 > /dev/null
 
 echo "-- somebody presses the button on both at the same moment, five times"
 for round in 1 2 3 4 5; do

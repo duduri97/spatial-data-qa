@@ -64,6 +64,16 @@ class CollectScheduleTest {
         assertThat(CollectSchedule.freshness(cadence, received, NOON)).isEqualTo(expected);
     }
 
+    /** The database driver answers in UTC, where this is still February. */
+    @Test
+    void monthsAreCountedInKorea() {
+        OffsetDateTime received = OffsetDateTime.parse("2026-02-28T23:00:00Z");
+        assertThat(CollectSchedule.freshness("MONTHLY", received, OffsetDateTime.parse("2026-04-04T08:00:00+09:00")))
+                .isEqualTo(QaTypes.Freshness.ON_TIME);
+        assertThat(CollectSchedule.freshness("MONTHLY", received, OffsetDateTime.parse("2026-04-04T08:00:01+09:00")))
+                .isEqualTo(QaTypes.Freshness.LATE);
+    }
+
     private static QaTypes.Receipt failed(QaTypes.Failure failure, int minutesAgo) {
         return run(QaTypes.ReceiptStatus.FAILED, failure, minutesAgo);
     }

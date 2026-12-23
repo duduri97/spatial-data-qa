@@ -244,8 +244,8 @@ class LayerService {
                 throw new IllegalStateException("Initial sample has validation errors: " + sample);
             }
             repository.insertVersion(layer, versionId, QaTypes.Status.PASSED, validation);
-            receipts.recordUpload(layer, versionId);
             if (repository.advance(layer, versionId, 0)) {
+                receipts.recordUpload(layer, versionId);
                 repository.recordPublication(layer, 1, QaTypes.Action.PUBLISH, null, versionId);
                 gatewaySync.enqueue(layer, 1L, versionId);
             }

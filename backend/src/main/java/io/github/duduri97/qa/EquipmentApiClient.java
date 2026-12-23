@@ -105,6 +105,9 @@ class EquipmentApiClient {
             if (page.totalCount() != total) {
                 throw badData("받는 동안 전체 건수가 " + total + "건에서 " + page.totalCount() + "건으로 바뀌었습니다.");
             }
+            if (!page.rows().isEmpty() && rows.containsAll(page.rows())) {
+                throw badData(pageNo + "쪽: 앞에서 받은 데이터가 그대로 다시 왔습니다.");
+            }
             rows.addAll(page.rows());
         }
         if (rows.size() != total) {
@@ -222,7 +225,8 @@ class EquipmentApiClient {
 
     /** Codes from https://www.data.go.kr/tcs/dss/selectErrCodePopupView.do */
     private static CollectException rejected(int pageNo, String code) {
-        String suffix = "(코드 " + (code.length() > 10 ? code.substring(0, 10) : code) + ")";
+        String shown = code.replaceAll("[^A-Za-z0-9_-]", ""); // PostgreSQL refuses some characters
+        String suffix = "(코드 " + (shown.length() > 10 ? shown.substring(0, 10) : shown) + ")";
         return switch (code.replaceFirst("^0+", "")) {
             case "1", "5", "23" -> temporary(pageNo + "쪽: API가 잠시 답하지 못했습니다" + suffix + ".");
             case "22" -> new CollectException(QaTypes.Failure.DAILY_LIMIT, "하루 호출 한도를 넘었습니다" + suffix + ".");
@@ -232,13 +236,16 @@ class EquipmentApiClient {
         };
     }
 
-    /** Broken rows are passed on, because the checks after this can show people which row is wrong. */
+    /**
+     * Broken rows are passed on, because the checks after this can show people which row is wrong.
+     * A null must become empty text: asText() alone would turn it into the word "null", which passes as a name.
+     */
     private ObjectNode toGeoJson(Set<JsonNode> rows) {
         ObjectNode collection = mapper.createObjectNode().put("type", "FeatureCollection");
         ArrayNode features = collection.putArray("features");
         for (JsonNode row : rows) {
-            ObjectNode feature = features.addObject().put("type", "Feature").put("id", row.path("equip_id").asText());
-            feature.putObject("properties").put("name", row.path("equip_nm").asText());
+            ObjectNode feature = features.addObject().put("type", "Feature").put("id", row.path("equip_id").asText(""));
+            feature.putObject("properties").put("name", row.path("equip_nm").asText(""));
             ArrayNode position = feature.putObject("geometry").put("type", "Point").putArray("coordinates");
             addNumber(position, row.path("lon"));
             addNumber(position, row.path("lat"));

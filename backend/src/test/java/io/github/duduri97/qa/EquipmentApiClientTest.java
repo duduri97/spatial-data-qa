@@ -90,6 +90,30 @@ class EquipmentApiClientTest {
     }
 
     @Test
+    void refusesAPageThatOnlyRepeatsEarlierRows() {
+        for (int page = 2; page <= 10; page++) {
+            api.fail(page, Fault.FIRST_PAGE_AGAIN, 1);
+        }
+        CollectException ex = failure(client(FakePublicApi.KEY));
+        assertThat(ex.failure()).isEqualTo(QaTypes.Failure.BAD_DATA);
+        assertThat(ex).hasMessage("2쪽: 앞에서 받은 데이터가 그대로 다시 왔습니다.");
+    }
+
+    @Test
+    void leavesAMissingNameEmptySoThatTheChecksSeeIt() throws IOException {
+        api.fail(1, Fault.ROW_WITHOUT_NAME, 1);
+        JsonNode first = json.readTree(client(FakePublicApi.KEY).readAll().geojson()).path("features").get(0);
+        assertThat(first.path("id").asText()).isEmpty();
+        assertThat(first.path("properties").path("name").asText()).isEmpty();
+    }
+
+    @Test
+    void keepsOddCharactersOutOfTheMessage() {
+        api.fail(1, Fault.ODD_CODE, 1);
+        assertThat(failure(client(FakePublicApi.KEY))).hasMessage("1쪽: API가 오류로 답했습니다(코드 99).");
+    }
+
+    @Test
     void stopsAtTheDailyLimit() {
         api.fail(3, Fault.DAILY_LIMIT, 99);
         assertThat(failure(client(FakePublicApi.KEY)).failure()).isEqualTo(QaTypes.Failure.DAILY_LIMIT);

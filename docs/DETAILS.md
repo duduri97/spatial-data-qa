@@ -65,10 +65,10 @@ flowchart LR
 - A file with none of the expected shapes is rejected with `422` before a version is made. A mixed file is kept, and only the wrong features are reported.
 
 ### 6. Collecting From an External API (`V5__dataset_receipt.sql`)
-- **Read, then store.** `EquipmentApiClient` reads every page with no transaction open. The version and the receipt are then saved together in one short transaction. An answer without data, a changed total or a missing row ends the run as `FAILED` and leaves the versions alone.
+- **Read, then store.** `EquipmentApiClient` reads every page with no transaction open. The version and the receipt are then saved together in one short transaction. An answer without data, a page that only repeats earlier rows, a changed total or a missing row ends the run as `FAILED` and leaves the versions alone.
 - **Errors.** A page is tried up to three times, and only for temporary errors (timeout, connection failure, 5xx, codes `01`, `05`, `23`). The daily limit (`22`) and errors a person has to fix (for example an unknown key) wait for the next day or the button. Other failures are tried again after 10, 20, 40 … minutes, at most 2 hours.
 - **Time limits.** 10 seconds per page and 90 seconds per run. `HttpRequest.timeout` stops counting once the headers arrive, so the whole read of a page is limited instead.
-- **One run at a time.** A partial unique index allows one `RUNNING` receipt per layer. A session lock would have needed a connection for the whole run. A run that is still open after 2 minutes is closed as `INTERRUPTED`, and if its server wakes up later, its data is refused.
+- **One run at a time.** A partial unique index allows one `RUNNING` receipt per layer. A session lock would have needed a connection for the whole run. A run that is still open after 2 minutes is closed as `INTERRUPTED`, and if its server wakes up later, its data is refused. A server that is shut down normally closes its run itself. The dashboard locks uploading and publishing while it waits for a run it started.
 - **Separate thread.** Scheduled jobs share one thread, so a run starts on a virtual thread and does not delay the gateway notices.
 - **Late** means the last successful receipt is older than the cadence plus some slack (daily +6 hours, weekly +1 day, monthly +3 days). The day starts at 04:00 in Korea.
 - **The key** never appears in messages, receipts or logs, and redirects are not followed because the address contains the key.

@@ -8,9 +8,13 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -20,9 +24,11 @@ import org.springframework.test.context.DynamicPropertySource;
 import javax.sql.DataSource;
 import java.io.IOException;
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -34,6 +40,8 @@ import java.util.concurrent.Future;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+@Timeout(60)
+@ExtendWith(OutputCaptureExtension.class)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @EnabledIfEnvironmentVariable(named = "QA_TEST_DB_URL", matches = ".+")
 class CollectorFlowTest {
@@ -41,6 +49,8 @@ class CollectorFlowTest {
     private static FakePublicApi api;
     private static int day = 1;
 
+    @Autowired
+    private CollectSettings settings;
     @Autowired
     private CollectorService collector;
     @Autowired
@@ -219,6 +229,35 @@ class CollectorFlowTest {
         int versions = layers.versions(LAYER).size();
         assertThatThrownBy(() -> layers.storeCollected(LAYER, dead, late)).isInstanceOf(IllegalStateException.class);
         assertThat(layers.versions(LAYER)).hasSize(versions);
+    }
+
+    @Test
+    void saysSoWhenTheServerStopsWhileCollecting() throws Exception {
+        api.delay(500);
+        CollectorService stopping = new CollectorService(settings, client, receipts, layers);
+        UUID run = stopping.start(LAYER).id();
+        while (api.calls() < 2) {
+            Thread.sleep(5);
+        }
+        stopping.stop();
+
+        QaTypes.Receipt stopped = receipts.find(run);
+        assertThat(stopped.status()).isEqualTo(QaTypes.ReceiptStatus.FAILED);
+        assertThat(stopped.failure()).isEqualTo(QaTypes.Failure.INTERRUPTED);
+        api.delay(0);
+        assertThat(collect().status()).as("another run right after the restart").isEqualTo(QaTypes.ReceiptStatus.STORED);
+    }
+
+    @Test
+    void neverLogsTheKeyOrTheAddress(CapturedOutput output) throws Exception {
+        for (Fault fault : List.of(Fault.UNAVAILABLE, Fault.HANG_IN_BODY, Fault.NOT_JSON, Fault.REDIRECT, Fault.ODD_CODE)) {
+            api.fail(1, fault, 3);
+            assertThat(collect().status()).isEqualTo(QaTypes.ReceiptStatus.FAILED);
+            api.reset();
+        }
+        assertThat(collect().status()).isEqualTo(QaTypes.ReceiptStatus.STORED);
+        assertThat(output).doesNotContain(FakePublicApi.KEY).doesNotContain(api.url())
+                .doesNotContain(URLEncoder.encode(FakePublicApi.KEY, StandardCharsets.UTF_8));
     }
 
     @Test

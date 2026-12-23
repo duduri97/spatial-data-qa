@@ -208,7 +208,7 @@ export function useDashboard({ code: layer, geometryKind }: LayerSummary, classi
       run = started;
       for (let check = 0; run.status === 'RUNNING' && check < COLLECT_CHECKS && shown.current; check++) {
         await new Promise((resolve) => { window.setTimeout(resolve, COLLECT_CHECK_MS); });
-        run = (await api.receipts()).find(({ id }) => id === started.id) ?? run;
+        run = (await api.receipts().catch(() => [])).find(({ id }) => id === started.id) ?? run;
       }
       if (shown.current) setDashboard(await readDashboard(api));
       onReceived();
