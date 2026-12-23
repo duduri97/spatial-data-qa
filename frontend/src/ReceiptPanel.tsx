@@ -36,7 +36,7 @@ export function ReceiptPanel({ layer, receipts, loading, collecting, disabled, o
               {receipts.slice(0, SHOWN).map((receipt) => (
                 <tr key={receipt.id}>
                   <td><time dateTime={receipt.startedAt}>{dateLabel(receipt.startedAt)}</time></td>
-                  <td>{receipt.source === 'COLLECT' ? '자동' : '직접 올림'}</td>
+                  <td>{receipt.source === 'COLLECT' ? '외부 API' : '파일 올림'}</td>
                   <td><span className={`status-label ${TONE[receipt.status]}`}>{RECEIPT_STATUS_LABEL[receipt.status]}</span></td>
                   <td>{receipt.rowCount?.toLocaleString('ko-KR') ?? '—'}</td>
                   <td className="receipt-note">{receiptNote(receipt, versionLabel)}</td>
