@@ -155,6 +155,15 @@ class EquipmentApiClientTest {
     }
 
     @Test
+    void acceptsALastPageWithOnlyOneRepeatedRow() {
+        api.fail(2, Fault.ROW_REPEATED, 1);
+        EquipmentApiClient.Result result = new EquipmentApiClient(new CollectSettings(api.url(), FakePublicApi.KEY, 499,
+                Duration.ofMillis(500), Duration.ofSeconds(15), Duration.ofMillis(20)), json).readAll();
+        assertThat(result.rowCount()).isEqualTo(499);
+        assertThat(result.duplicateRows()).isEqualTo(1);
+    }
+
+    @Test
     void stopsWhenTheWholeRunTakesTooLong() {
         api.delay(150);
         CollectException ex = failure(new EquipmentApiClient(

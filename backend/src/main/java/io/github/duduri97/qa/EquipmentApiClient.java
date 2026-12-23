@@ -105,7 +105,8 @@ class EquipmentApiClient {
             if (page.totalCount() != total) {
                 throw badData("받는 동안 전체 건수가 " + total + "건에서 " + page.totalCount() + "건으로 바뀌었습니다.");
             }
-            if (!page.rows().isEmpty() && rows.containsAll(page.rows())) {
+            // One repeated row can be a real duplicate, which is removed and counted later. A whole page cannot.
+            if (page.rows().size() > 1 && rows.containsAll(page.rows())) {
                 throw badData(pageNo + "쪽: 앞에서 받은 데이터가 그대로 다시 왔습니다.");
             }
             rows.addAll(page.rows());

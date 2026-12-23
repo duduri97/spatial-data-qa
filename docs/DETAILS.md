@@ -72,7 +72,7 @@ flowchart LR
 - **Separate thread.** Scheduled jobs share one thread, so a run starts on a virtual thread and does not delay the gateway notices.
 - **Late** means the last successful receipt is older than the cadence plus some slack (daily +6 hours, weekly +1 day, monthly +3 days). The day starts at 04:00 in Korea.
 - **The key** never appears in messages, receipts or logs, and redirects are not followed because the address contains the key.
-- Settings: `QA_COLLECT_URL` and `QA_COLLECT_API_KEY`. Without them nothing is collected and the button is hidden.
+- Settings: `QA_COLLECT_URL` and `QA_COLLECT_API_KEY`. Without them nothing is collected and the button is hidden. Give every server the same `qa.collect.time-limit`, because any of them may close a run that has been open longer than its own limit.
 - Measurements and the two-server check: [COLLECTOR_BENCHMARK.md](COLLECTOR_BENCHMARK.md)
 
 ---
