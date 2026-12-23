@@ -7,6 +7,9 @@ All notable changes to `spatial-data-qa` will be documented in this file.
 ### Added
 - **Dataset catalog** (`GET /api/v1/datasets`, `V4__dataset_catalog.sql`): three datasets (polygons, points, lines) with a topic, geometry kind, change mode, cadence and role, and a sidebar list filtered by topic and role.
 - **Checks chosen by classification**: a rule table sets which checks run and how many features may fail before publishing is blocked. Problems are now either blocking or a warning.
+- **Collecting from an external API** (`POST /collections`, `V5__dataset_receipt.sql`): equipment points are read page by page once a day or on request, and stored as a new version only when every page arrived and the total matches. People still publish.
+- **Receipt history** (`GET /receipts`): every upload and collection with its result, and a late or never-received mark for datasets that have a cadence.
+- A fake public API for tests and the local demo, and a workflow that checks two real servers on one database.
 - New checks for zero-length lines and points in the same place. Files of the wrong geometry kind are rejected.
 
 ### Fixed
