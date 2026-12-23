@@ -16,6 +16,8 @@ flowchart LR
     C -->|문제 있음| F[도형 고치기] -->|새 버전| C
     C -->|통과| P[배포 · 되돌리기]
     P --> N[알림 기록] -.->|저장이 끝난 뒤| G[공간 OpenAPI 캐시 비우기]
+    G ~~~ pad["&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"]
+    style pad fill:none,stroke:none
 ```
 
 ## 할 수 있는 것
