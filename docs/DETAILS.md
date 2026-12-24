@@ -1,6 +1,6 @@
 > 짧은 소개는 [README](../README.md)에 있습니다. 이 문서는 설계와 검증 상세입니다.
 
-# spatial-data-qa (`v2.6.0`)
+# spatial-data-qa (`v2.7.0`)
 
 [![Verify MVP & PostGIS](https://github.com/duduri97/spatial-data-qa/actions/workflows/ci.yml/badge.svg)](https://github.com/duduri97/spatial-data-qa/actions/workflows/ci.yml)
 [![Deploy Demo](https://github.com/duduri97/spatial-data-qa/actions/workflows/pages.yml/badge.svg)](https://github.com/duduri97/spatial-data-qa/actions/workflows/pages.yml)
@@ -38,7 +38,7 @@ flowchart LR
 
 ---
 
-## 🔬 Engineering Deep-Dives (`v1.4 ~ v2.6`)
+## 🔬 Engineering Deep-Dives (`v1.4 ~ v2.7`)
 
 ### 1. Why `EPSG:3857` Overstates Area by `+59.1%` in Korea — and How We Fix It
 - Web Mercator (`EPSG:3857`) stretches scale by $\sec(\varphi)$ along both axes, inflating planar area by $\sec^2(37.566^\circ) \approx 1.591$ (`+59.12%`) around Seoul.
